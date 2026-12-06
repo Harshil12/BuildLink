@@ -1,0 +1,27 @@
+# Build outputs
+bin/
+obj/
+.next/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Dependencies and local configuration
+node_modules/
+.env
+.env.local
+!.env.example
+
+# IDE and OS files
+.vs/
+.vscode/
+*.user
+*.suo
+*.swp
+Thumbs.db
+.DS_Store
+
+# Local infrastructure volumes
+.data/
