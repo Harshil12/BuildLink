@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { clearFormValidation, validateHttpUrl, validateRequiredText } from "../lib/form-validation";
+import { actionError } from "../lib/api-errors";
 import { BrandImages } from "./brand-images";
 import type { ProfessionalProfile } from "../lib/api-contracts";
 
@@ -64,7 +65,7 @@ export function ProfileEditor() {
       });
       if (response.status === 409) { setStatus("Your profile changed elsewhere. Refresh before saving again."); return; }
       if (response.status === 401) { setStatus("Your session has ended. Sign in and try again."); return; }
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setStatus(actionError(response.status, "Unable to save your profile. Please try again.")); return; }
       setProfile(await response.json() as ProfessionalProfile);
       setStatus("Profile saved.");
     } catch {

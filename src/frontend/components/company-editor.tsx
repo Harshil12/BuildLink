@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { clearFormValidation, validateHttpUrl, validatePhone, validateRequiredText } from "../lib/form-validation";
+import { actionError } from "../lib/api-errors";
 import { CompanyMembers } from "./company-members";
 import { CompanyLocations } from "./company-locations";
 import { BrandImages } from "./brand-images";
@@ -51,7 +52,7 @@ export function CompanyEditor() {
           ...(selected ? { isPublished: data.get("isPublished") === "on", version: selected.version } : {}) }),
       });
       if (response.status === 409) { setStatus("This company changed elsewhere. Refresh before saving."); return; }
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setStatus(actionError(response.status, "Unable to save the company. Please try again.")); return; }
       const saved = await response.json() as Company;
       setCompanies(current => [...current.filter(item => item.id !== saved.id), saved]);
       setSelected(saved);

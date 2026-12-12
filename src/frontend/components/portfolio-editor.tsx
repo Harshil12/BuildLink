@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { clearFormValidation, validateRequiredText } from "../lib/form-validation";
+import { actionError } from "../lib/api-errors";
 import { PortfolioMediaEditor } from "./portfolio-media-editor";
 import { ProjectCollaborators } from "./project-collaborators";
 type Owner = { id: string; name: string; type: "professional" | "company" };
@@ -50,7 +51,7 @@ export function PortfolioEditor() {
       const response = await fetch("/api/v1/portfolio-projects" + (selected ? "/" + selected.id : ""), {
         method: selected ? "PUT" : "POST", headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, body: JSON.stringify(body) });
       if (response.status === 409) { setMessage("This project changed elsewhere. Refresh before saving."); return; }
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to save the project. Please try again.")); return; }
       const project = await response.json() as Project;
       setProjects(current => [...current.filter(item => item.id !== project.id), project]); setSelected(project); setRevision(value => value + 1); setMessage("Project saved.");
     } catch { setMessage("Unable to save the project. Check your details and session."); }

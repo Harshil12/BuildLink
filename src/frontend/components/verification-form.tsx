@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { actionError } from "../lib/api-errors";
 import { VerificationDocuments } from "./verification-documents";
 import { VerificationHistory } from "./verification-history";
 type Company = { id: string; name: string };
@@ -43,7 +44,7 @@ export function VerificationForm() {
         headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token },
         body: JSON.stringify({ type, companyId: type === "Company" ? form.get("companyId") : null, registrationNumber: form.get("registrationNumber") }) });
       if (response.status === 409) { setMessage("A request of this type is pending or already approved."); return; }
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to submit the request. Please try again.")); return; }
       await load(); setMessage("Request submitted for review.");
     } catch { setMessage("Unable to submit. Check your details and try again."); }
   }

@@ -147,3 +147,19 @@ test("company form rejects a phone number without enough digits", async ({ page 
   expect(await phone.evaluate((input: HTMLInputElement) => input.validationMessage)).toContain("at least 7 digits");
   expect(writes).toBe(0);
 });
+
+test("company form explains a rejected save without discarding entries", async ({ page }) => {
+  await page.route("**/api/v1/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/v1/companies/mine") await route.fulfill({ json: [] });
+    else if (path === "/api/v1/auth/csrf") await route.fulfill({ json: { token: "test" } });
+    else if (path === "/api/v1/companies" && route.request().method() === "POST") await route.fulfill({ status: 403 });
+    else await route.fulfill({ status: 404 });
+  });
+  await page.goto("/account/companies");
+  const name = page.getByLabel("Company name"); await name.fill("Example company");
+  await page.getByLabel("City").fill("Mumbai");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByRole("status").first()).toContainText("do not have permission");
+  await expect(name).toHaveValue("Example company");
+});

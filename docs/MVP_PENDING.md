@@ -12,7 +12,7 @@ Snapshot: 2026-12-11. This is a working list, not a release-readiness claim. Exi
 ## Pending technical and release work
 
 1. Restore the local Docker stack, apply pending migrations (including `SharedRetentionHolds`) and rebuild the images.
-2. Complete OpenAPI schemas and shared frontend contracts for remaining endpoints.
+2. Complete OpenAPI schemas and shared frontend contracts for remaining endpoints. Common save workflows now explain several server error statuses; audit remaining forms and error responses.
 3. Validate production storage, encryption, version deletion, replicas, backups, recovery and scanner signature updates; validate a real email provider.
 4. Review and approve legal documents and retention decisions before enabling deletion or retention workers.
 5. Complete deployment, HTTPS, secrets, monitoring, backup and recovery configuration.

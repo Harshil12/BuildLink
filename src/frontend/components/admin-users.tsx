@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { actionError } from "../lib/api-errors";
 
 type User = { id: string; email: string | null; emailConfirmed: boolean; isSuspended: boolean };
 type Page = { items: User[]; page: number; pageSize: number; total: number };
@@ -28,7 +29,7 @@ export function AdminUsers() {
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/admin/users/" + encodeURIComponent(user.id) + "/suspension", { method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, body: JSON.stringify({ isSuspended: !user.isSuspended, reason }) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to update this account.")); return; }
       form.reset(); setRevision(value => value + 1); setMessage("Account updated.");
     } catch { setMessage("Unable to update this account. Administrators cannot suspend themselves or other administrators."); }
   }

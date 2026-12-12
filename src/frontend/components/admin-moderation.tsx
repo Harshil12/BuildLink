@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { actionError } from "../lib/api-errors";
 import Image from "next/image";
 
 type Kind = "professionals" | "companies" | "jobs" | "portfolio";
@@ -50,7 +51,7 @@ export function AdminModeration() {
       const token = await tokenResponse.json() as { token: string };
       const response = await fetch(`/api/v1/admin/moderation/${kind}/${item.id}/decision`, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": token.token }, body: JSON.stringify({ action, reason, version: item.version }) });
       if (response.status === 409) { setDetail(null); setRevision(value => value + 1); setMessage("This content changed. Review the latest version before deciding."); return; }
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to update this item.")); return; }
       setDetail(null); setRevision(value => value + 1); setMessage("Moderation action saved.");
     } catch { setMessage("Unable to update this item. Refresh and try again."); }
   }

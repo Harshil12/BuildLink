@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ApplicantList } from "./applicant-list";
 import { JobSkills } from "./job-skills";
 import { clearFormValidation, validateRange, validateRequiredText } from "../lib/form-validation";
+import { actionError } from "../lib/api-errors";
 type Company = { id: string; name: string };
 type Job = { id: string; slug: string; title: string; description: string; city: string; countryCode: string | null; employmentType: string; workArrangement: string; categoryId: string | null; minExperience: number | null; maxExperience: number | null; salaryMin: number | null; salaryMax: number | null; salaryVisible: boolean; applicationDeadline: string | null; requiredQualifications: string | null; requiredSkills: string | null; applicationInstructions: string | null; openings: number | null; isPublished: boolean; version: string };
 type Category = { id: string; name: string };
@@ -58,7 +59,7 @@ export function JobEditor() {
           ...(selected ? { isPublished: data.get("isPublished") === "on", version: selected.version } : {}) }),
       });
       if (response.status === 409) { setStatus("This job changed elsewhere. Refresh before saving."); return; }
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setStatus(actionError(response.status, "Unable to save the job. Please try again.")); return; }
       const job = await response.json() as Job;
       setJobs(current => [...current.filter(item => item.id !== job.id), job]); setSelected(job); setStatus("Job saved.");
     } catch { setStatus("Unable to save the job. Check your details and session."); }
