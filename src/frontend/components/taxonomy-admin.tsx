@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { actionError } from "../lib/api-errors";
 type Category = { id: string; name: string };
 type Item = { id: string; name: string; categoryId: string | null; isActive: boolean };
 type Page = { items: Item[]; page: number; pageSize: number; total: number };
@@ -25,12 +26,16 @@ export function TaxonomyAdmin({ categories }: { categories: Category[] }) {
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/admin/taxonomy" + path, { method,
         headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, body: JSON.stringify(body) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(response.status === 409 ? "A matching entry already exists or changed. Refresh and try again." : actionError(response.status, "Unable to update taxonomy.")); return; }
       setRevision(value => value + 1); setMessage("Taxonomy updated.");
     } catch { setMessage("Unable to update taxonomy. Check for duplicate names."); }
   }
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = new FormData(event.currentTarget);
+    const category = event.currentTarget.elements.namedItem("categoryId");
+    if (category instanceof HTMLSelectElement && ((form.get("kind") === "Specialisation") !== Boolean(form.get("categoryId")))) {
+      category.setCustomValidity(form.get("kind") === "Specialisation" ? "Choose a category for this specialisation." : "Skills must not have a category."); category.reportValidity(); category.focus(); return;
+    }
     void submit("", "POST", { kind: form.get("kind"), name: form.get("name"), categoryId: form.get("categoryId") || null });
   }
   function update(event: FormEvent<HTMLFormElement>, item: Item) {

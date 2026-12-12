@@ -1,6 +1,6 @@
 import type { FormEvent } from "react";
 
-type Field = HTMLInputElement | HTMLTextAreaElement;
+type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 function fail(field: Field, message: string): false {
   field.setCustomValidity(message);
@@ -11,7 +11,7 @@ function fail(field: Field, message: string): false {
 
 /** Clear cross-field errors when the user edits either side of a comparison. */
 export function clearValidation(form: HTMLFormElement) {
-  for (const field of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")) field.setCustomValidity("");
+  for (const field of form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select")) field.setCustomValidity("");
 }
 export function clearFormValidation(event: FormEvent<HTMLFormElement>) { clearValidation(event.currentTarget); }
 

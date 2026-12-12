@@ -4,6 +4,7 @@ test("administrators can navigate verification and deletion queues", async ({ pa
   let pendingHold = false;
   let sharedHold = false;
   let accountHold = false;
+  let taxonomyWrites = 0;
   await page.route("**/api/v1/auth/csrf", route => route.fulfill({ json: { token: "test" } }));
   await page.route("**/api/v1/admin/**", async route => {
     const url = new URL(route.request().url());
@@ -47,6 +48,7 @@ test("administrators can navigate verification and deletion queues", async ({ pa
       const number = Number(url.searchParams.get("page"));
       await route.fulfill({ json: { items: [{ id: `skill-${number}`, name: `Skill page ${number}`, categoryId: null, isActive: true }], page: number, pageSize: 50, total: 51 } });
     } else if (path.endsWith("/taxonomy")) {
+      if (route.request().method() === "POST") taxonomyWrites++;
       await route.fulfill({ json: { skills: [], specialisations: [] } });
     } else if (path.endsWith("/storage-cleanup")) {
       await route.fulfill({ json: { pending: 3, retried: 1, oldestCreatedAtUtc: null, storageConfigured: true, pendingUploads: 2, retriedUploads: 1, unattributedUploads: 1 } });
@@ -57,6 +59,15 @@ test("administrators can navigate verification and deletion queues", async ({ pa
     }
   });
   await page.goto("/admin");
+  const taxonomyForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Add", exact: true }) });
+  await taxonomyForm.getByLabel("Name", { exact: true }).fill("   ");
+  await taxonomyForm.getByRole("button", { name: "Add", exact: true }).click();
+  expect(await taxonomyForm.getByLabel("Name", { exact: true }).evaluate((field: HTMLInputElement) => field.validationMessage)).toContain("more than spaces");
+  await taxonomyForm.getByLabel("Name", { exact: true }).fill("Design");
+  await taxonomyForm.getByRole("combobox", { name: "Type", exact: true }).selectOption("Specialisation");
+  await taxonomyForm.getByRole("button", { name: "Add", exact: true }).click();
+  expect(await taxonomyForm.getByLabel("Category (only for specialisations)").evaluate((field: HTMLSelectElement) => field.validationMessage)).toContain("Choose a category");
+  expect(taxonomyWrites).toBe(0);
   await expect(page.getByText(/Unresolved prepared entries: 1/)).toBeVisible();
   await expect(page.getByText("Request: pending-id")).toBeVisible();
   const replay = page.locator("article").filter({ hasText: "Request: replay-id" });

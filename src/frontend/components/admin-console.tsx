@@ -12,6 +12,7 @@ import { AdminStorageCleanup } from "./admin-storage-cleanup";
 import { AdminVerificationHold } from "./admin-verification-hold";
 import { AdminVerificationRetention } from "./admin-verification-retention";
 import { AdminSharedRetention } from "./admin-shared-retention";
+import { actionError } from "../lib/api-errors";
 type Category = { id: string; name: string; slug: string; isActive: boolean };
 type Verification = { id: string; userId: string | null; type: string; registrationNumber: string; version: string; retentionHeld: boolean };
 type Deletion = { id: string; userId: string; status: string; version: string };
@@ -78,7 +79,7 @@ export function AdminConsole() {
       const response = await fetch("/api/v1/admin/" + path, { method,
         headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token },
         ...(body ? { body: JSON.stringify(body) } : {}) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to save the change. Please try again.")); return; }
       await load(); setMessage("Change saved.");
     } catch { setMessage("Unable to save the change. Check access and try again."); }
   }

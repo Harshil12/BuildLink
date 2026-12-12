@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("registration, profile preference and public discovery work against the real API", async ({ page, request }) => {
   test.skip(process.env.BUILDLINK_FULL_STACK !== "1", "Requires the isolated API, database and Mailpit.");
+  if (process.env.BUILDLINK_MOBILE === "1") await page.setViewportSize({ width: 390, height: 844 });
   const email = `browser-${Date.now()}-${Math.floor(Math.random() * 100000)}@example.invalid`;
   const password = "Example-password-483!";
   await page.goto("/register");
@@ -28,7 +29,7 @@ test("registration, profile preference and public discovery work against the rea
   await expect(page).toHaveURL(/\/account$/);
   await page.goto("/account/profile");
   await page.getByLabel("Full name").fill("Full Stack Architect " + Date.now());
-  await page.getByLabel("Profession", { exact: true }).selectOption({ index: 1 });
+  await page.getByRole("combobox", { name: "Profession", exact: true }).selectOption({ index: 1 });
   await page.getByLabel("Headline").fill("Full stack test architect");
   await page.getByLabel("City").fill("Mumbai");
   await page.getByLabel("How you prefer to respond to enquiries").selectOption("Phone");

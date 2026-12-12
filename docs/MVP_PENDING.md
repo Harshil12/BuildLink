@@ -16,7 +16,7 @@ Snapshot: 2026-12-11. This is a working list, not a release-readiness claim. Exi
 3. Validate production storage, encryption, version deletion, replicas, backups, recovery and scanner signature updates; validate a real email provider.
 4. Review and approve legal documents and retention decisions before enabling deletion or retention workers.
 5. Complete deployment, HTTPS, secrets, monitoring, backup and recovery configuration.
-6. Resolve local TLS/proxy setup and exercise full-stack workflows; complete security, accessibility, responsive design, performance and SEO checks.
+6. Exercise remaining full-stack workflows and validate real deployment TLS/proxy configuration; complete security, accessibility, responsive design, performance and SEO checks. A registration-to-profile/discovery journey passed on desktop and a mobile viewport with an isolated database and local test proxy. GitHub Actions is blocked by an account billing lock.
 
 ## Current priority
 
@@ -45,7 +45,7 @@ Snapshot: 2026-12-11. This is a working list, not a release-readiness claim. Exi
 
 ## Consolidated verification after implementation
 
-14. **Automated tests:** the backend suite most recently passed 58 tests with isolated PostgreSQL and Mailpit, including shared-record hold and retention cases. Optional scanner and S3 tests return without exercising external services when their environment variables are unset. Earlier explicit real-service runs passed for scanner detection, version cleanup, encryption and the resume scan/upload/download/cleanup path, using a separate database and test bucket. Frontend lint/type checking and two administrator browser tests with mocked responses passed after the retention changes; earlier six unit and 12 browser tests passed. The full-stack browser test is skipped by default and an attempted run failed on local TLS/proxy setup. Production services, backup/replica deletion and full browser journeys remain unverified.
+14. **Automated tests:** the backend suite most recently passed 58 tests with isolated PostgreSQL and Mailpit, including shared-record hold and retention cases. Optional scanner and S3 tests return without exercising external services when their environment variables are unset. Earlier explicit real-service runs passed for scanner detection, version cleanup, encryption and the resume scan/upload/download/cleanup path, using a separate database and test bucket. Frontend lint, type checking, build and seven unit tests passed; two administrator browser tests passed with mocked responses. The full-stack test remains skipped by default but passed for registration through public profile discovery with an isolated database and test proxy on desktop and mobile viewports. Production services, backup/replica deletion and other full browser journeys remain unverified.
 15. **Security and accessibility:** review authorization and ownership across roles, private data and document access, upload abuse, account suspension, admin provisioning, verification and deletion; verify WCAG 2.2 AA and responsive behavior in a browser.
 16. **End-to-end and release checks:** exercise registration and email confirmation, profiles and portfolios, company membership and ownership transfer, discovery, applications, enquiries, moderation and verification on the current stack. Check performance, SEO, dependency vulnerabilities, CI results and deployment/restore procedures.
 

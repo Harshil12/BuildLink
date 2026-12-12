@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { siteOrigin } from "../lib/site";
 import { MobileBottomNavigation } from "../components/mobile-bottom-navigation";
+import { FormValidationBoundary } from "../components/form-validation-boundary";
 
 export const metadata: Metadata = {
   title: {
@@ -16,7 +17,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}<MobileBottomNavigation /></body>
+      <body><FormValidationBoundary>{children}</FormValidationBoundary><MobileBottomNavigation /></body>
     </html>
   );
 }

@@ -122,8 +122,11 @@ test("job editor rejects reversed salary ranges before sending", async ({ page }
     else await route.fulfill({ status: 404 });
   });
   await page.goto("/account/jobs"); await page.getByRole("combobox", { name: "Company", exact: true }).selectOption("company-1");
-  await page.getByLabel("Title", { exact: true }).fill("Designer"); await page.getByLabel("City").fill("Mumbai");
+  const title = page.getByLabel("Title", { exact: true }); await title.fill("   "); await page.getByLabel("City").fill("Mumbai");
   await page.getByLabel("Description", { exact: true }).fill("Example work");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  expect(await title.evaluate((input: HTMLInputElement) => input.validationMessage)).toContain("more than spaces");
+  expect(writes).toBe(0); await title.fill("Designer");
   await page.getByLabel("Minimum salary (INR)").fill("5000");
   const maximum = page.getByLabel("Maximum salary (INR)"); await maximum.fill("1000");
   await page.getByRole("button", { name: "Create draft" }).click();
