@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { clearFormValidation, validateRequiredText, validateUploadSize } from "../lib/form-validation";
 type Resume = { id: string; displayName: string; createdAtUtc: string };
 export function ResumeManager() {
   const [items, setItems] = useState<Resume[]>([]);
@@ -14,6 +15,7 @@ export function ResumeManager() {
   }, []);
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget;
+    if (!validateRequiredText(form) || !validateUploadSize(form, "file", 8)) return;
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
       if (!csrfResponse.ok) throw new Error();
@@ -39,7 +41,7 @@ export function ResumeManager() {
   return <main className="account-page"><Link className="wordmark" href="/">Build<span>Link</span></Link>
     <section className="account-panel"><p className="eyebrow">Professional account</p><h1>Resumes</h1>
       <p>Resumes are private. A resume is shared with the employer only when you attach it to an application.</p>
-      <form className="account-form" onSubmit={upload}><label>Label<input name="name" required maxLength={160} /></label>
+      <form className="account-form" onSubmit={upload} onInput={clearFormValidation}><label>Label<input name="name" required maxLength={160} /></label>
         <label>PDF file<input name="file" type="file" accept="application/pdf" required /></label>
         <button className="button button-primary">Upload resume</button></form>
       <p role="status" aria-live="polite">{message}</p>{items.map(item => <article className="discovery-result" key={item.id}>

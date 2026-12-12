@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ApplicantList } from "./applicant-list";
 import { JobSkills } from "./job-skills";
+import { clearFormValidation, validateRange, validateRequiredText } from "../lib/form-validation";
 type Company = { id: string; name: string };
 type Job = { id: string; slug: string; title: string; description: string; city: string; countryCode: string | null; employmentType: string; workArrangement: string; categoryId: string | null; minExperience: number | null; maxExperience: number | null; salaryMin: number | null; salaryMax: number | null; salaryVisible: boolean; applicationDeadline: string | null; requiredQualifications: string | null; requiredSkills: string | null; applicationInstructions: string | null; openings: number | null; isPublished: boolean; version: string };
 type Category = { id: string; name: string };
@@ -39,6 +40,7 @@ export function JobEditor() {
   }, [companyId]);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateRequiredText(event.currentTarget) || !validateRange(event.currentTarget, "minExperience", "maxExperience", "Maximum experience") || !validateRange(event.currentTarget, "salaryMin", "salaryMax", "Maximum salary")) return;
     const data = new FormData(event.currentTarget);
     setBusy(true); setStatus("");
     try {
@@ -69,7 +71,7 @@ export function JobEditor() {
         <option value="">Select a company</option>{companies.map(company => <option key={company.id} value={company.id}>{company.name}</option>)}</select></label>
       {companyId && <><label>Job<select value={selected?.id ?? ""} onChange={event => setSelected(jobs.find(job => job.id === event.target.value) ?? null)}>
         <option value="">Create a job</option>{jobs.map(job => <option key={job.id} value={job.id}>{job.title}</option>)}</select></label>
-        <form key={selected?.id ?? "new"} className="account-form" onSubmit={save}>
+        <form key={selected?.id ?? "new"} className="account-form" onSubmit={save} onInput={clearFormValidation}>
           <label>Title<input name="title" defaultValue={selected?.title} required maxLength={160} /></label>
           <label>City<input name="city" defaultValue={selected?.city} required maxLength={100} /></label>
           <label>Country code (optional)<input name="countryCode" defaultValue={selected?.countryCode ?? ""} maxLength={2} pattern="[A-Za-z]{2}" placeholder="IN" /></label>
@@ -79,8 +81,8 @@ export function JobEditor() {
           <label>Profession<select name="categoryId" defaultValue={selected?.categoryId ?? ""}><option value="">Any profession</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
           <label>Minimum experience (years)<input name="minExperience" type="number" min={0} max={80} defaultValue={selected?.minExperience ?? ""} /></label>
           <label>Maximum experience (years)<input name="maxExperience" type="number" min={0} max={80} defaultValue={selected?.maxExperience ?? ""} /></label>
-          <label>Minimum salary (INR)<input name="salaryMin" type="number" min={0} max={999999999999} step="0.01" defaultValue={selected?.salaryMin ?? ""} /></label>
-          <label>Maximum salary (INR)<input name="salaryMax" type="number" min={0} max={999999999999} step="0.01" defaultValue={selected?.salaryMax ?? ""} /></label>
+          <label>Minimum salary (INR)<input name="salaryMin" type="number" min={0} max={999999999999.99} step="0.01" defaultValue={selected?.salaryMin ?? ""} /></label>
+          <label>Maximum salary (INR)<input name="salaryMax" type="number" min={0} max={999999999999.99} step="0.01" defaultValue={selected?.salaryMax ?? ""} /></label>
           <label className="checkbox-label"><input name="salaryVisible" type="checkbox" defaultChecked={selected?.salaryVisible} /> Show salary publicly</label>
           <label>Application deadline<input name="applicationDeadline" type="date" defaultValue={selected?.applicationDeadline ?? ""} /></label>
           <label>Number of openings (optional)<input name="openings" type="number" min={1} max={10000} defaultValue={selected?.openings ?? ""} /></label>

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
+import { clearFormValidation, validateUploadSize } from "../lib/form-validation";
 type Media = { id: string; caption: string; isCover: boolean };
 export function PortfolioMediaEditor({ projectId }: { projectId: string }) {
   const [items, setItems] = useState<Media[]>([]);
@@ -16,6 +17,7 @@ export function PortfolioMediaEditor({ projectId }: { projectId: string }) {
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    if (!validateUploadSize(form, "file")) return;
     const data = new FormData(form);
     setBusy(true); setMessage("");
     try {
@@ -54,7 +56,7 @@ export function PortfolioMediaEditor({ projectId }: { projectId: string }) {
     finally { setBusy(false); }
   }
   return <section><h2>Project images</h2><p>JPEG or PNG, up to 5 MB. Upload only images you have permission to publish.</p>
-    <form className="account-form" onSubmit={upload}><label>Image<input name="file" type="file" accept="image/jpeg,image/png" required /></label>
+    <form className="account-form" onSubmit={upload} onInput={clearFormValidation}><label>Image<input name="file" type="file" accept="image/jpeg,image/png" required /></label>
       <label>Caption<input name="caption" maxLength={300} /></label><button className="button button-primary" disabled={busy}>{busy ? "Uploading…" : "Upload image"}</button></form>
     <p role="status" aria-live="polite">{message}</p>
     {items.map(item => <figure key={item.id}><Image src={"/api/v1/portfolio-media/" + item.id + "/preview"} alt={item.caption || "Portfolio image"} width={800} height={600} unoptimized className="portfolio-image" />

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { clearFormValidation, validateHttpUrl, validatePhone, validateRequiredText } from "../lib/form-validation";
 import { CompanyMembers } from "./company-members";
 import { CompanyLocations } from "./company-locations";
 import { BrandImages } from "./brand-images";
@@ -33,6 +34,7 @@ export function CompanyEditor() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateRequiredText(event.currentTarget) || !validatePhone(event.currentTarget, "publicPhone") || !validateHttpUrl(event.currentTarget, "website")) return;
     const data = new FormData(event.currentTarget);
     setBusy(true);
     setStatus("");
@@ -69,7 +71,7 @@ export function CompanyEditor() {
           <option value="">Create a company</option>
           {companies.map(company => <option value={company.id} key={company.id}>{company.name}</option>)}
         </select></label>
-        <form className="account-form" key={selected?.id ?? "new"} onSubmit={save}>
+        <form className="account-form" key={selected?.id ?? "new"} onSubmit={save} onInput={clearFormValidation}>
           <label>Company name<input name="name" defaultValue={selected?.name} required maxLength={160} /></label>
           <label>City<input name="city" defaultValue={selected?.city} required maxLength={100} /></label>
           <label>Company type<input name="companyType" defaultValue={selected?.companyType} maxLength={100} /></label>
@@ -78,7 +80,8 @@ export function CompanyEditor() {
           <label>Services<input name="services" defaultValue={selected?.services} maxLength={1000} /></label>
           <label>Website<input name="website" type="url" defaultValue={selected?.website} maxLength={500} placeholder="https://" /></label>
           <label>Public business email (optional)<input name="publicEmail" type="email" defaultValue={selected?.publicEmail ?? ""} maxLength={256} /></label>
-          <label>Public business phone (optional)<input name="publicPhone" type="tel" defaultValue={selected?.publicPhone ?? ""} maxLength={30} pattern="[0-9+() -]{7,30}" /></label>
+          <label>Public business phone (optional)<input name="publicPhone" type="tel" defaultValue={selected?.publicPhone ?? ""} maxLength={30} aria-describedby="business-phone-guidance" /></label>
+          <p className="form-hint" id="business-phone-guidance">Use at least 7 digits; spaces, +, - and parentheses are allowed.</p>
           <p className="form-hint">The business contact details above are visible to everyone when the company is published.</p>
           <label>Description<textarea name="description" defaultValue={selected?.description} maxLength={3000} rows={6} /></label>
           <label className="checkbox-label"><input type="checkbox" name="acceptsEnquiries" defaultChecked={selected?.acceptsEnquiries ?? true} /> Accept new client enquiries</label>

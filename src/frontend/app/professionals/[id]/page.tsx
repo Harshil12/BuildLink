@@ -46,7 +46,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
   const taxonomy = await taxonomyResponse.json() as { primaryCategory: string; specialisations: string[]; skills: string[]; additionalCategories: string[] };
   const imageResponse = await fetch(origin + "/api/v1/brand-images/professionals/" + profile.id + "/metadata", { cache: "no-store" });
   const images = imageResponse.ok ? await imageResponse.json() as string[] : [];
-  return <main className="account-page">
+  return <main className="account-page public-detail-page">
     <Link className="wordmark" href="/">Build<span>Link</span></Link>
     <article className="account-panel">
       {images.includes("cover") && <Image src={"/api/v1/brand-images/professionals/" + profile.id + "/cover"} alt="" width={1000} height={400} unoptimized className="portfolio-image" />}

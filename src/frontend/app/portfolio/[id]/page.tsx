@@ -19,7 +19,7 @@ export default async function PortfolioPage({ params }: { params: Promise<{ id: 
   const collaboratorsResponse = await fetch((process.env.API_ORIGIN ?? "http://localhost:8080") + "/api/v1/portfolio-projects/" + id + "/collaborators", { cache: "no-store" });
   if (!collaboratorsResponse.ok) throw new Error("Unable to load project collaborators.");
   const collaborators = await collaboratorsResponse.json() as Collaborator[];
-  return <main className="account-page"><Link className="wordmark" href="/">Build<span>Link</span></Link>
+  return <main className="account-page public-detail-page"><Link className="wordmark" href="/">Build<span>Link</span></Link>
     <article className="account-panel"><p className="eyebrow">Portfolio project</p><h1>{project.title}</h1>
       <p>{project.category} · {project.location}{project.completionYear ? " · " + project.completionYear : ""}</p>
       {project.projectStatus && <p>Status: {project.projectStatus}</p>}

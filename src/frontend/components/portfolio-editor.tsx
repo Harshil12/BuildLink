@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { clearFormValidation, validateRequiredText } from "../lib/form-validation";
 import { PortfolioMediaEditor } from "./portfolio-media-editor";
 import { ProjectCollaborators } from "./project-collaborators";
 type Owner = { id: string; name: string; type: "professional" | "company" };
@@ -31,7 +32,7 @@ export function PortfolioEditor() {
     return () => controller.abort();
   }, [page, revision]);
   async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setMessage("");
+    event.preventDefault(); if (!validateRequiredText(event.currentTarget)) return; setBusy(true); setMessage("");
     const data = new FormData(event.currentTarget);
     const owner = owners.find(item => item.id === data.get("owner"));
     if (!owner && !selected) { setMessage("Choose a profile or company."); setBusy(false); return; }
@@ -72,7 +73,7 @@ export function PortfolioEditor() {
       {ready && <><label>Project<select value={selected?.id ?? ""} onChange={event => setSelected(projects.find(project => project.id === event.target.value) ?? null)}>
         <option value="">Create a project</option>{selected && !projects.some(project => project.id === selected.id) && <option value={selected.id}>{selected.title} (current project)</option>}{projects.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
         <nav aria-label="Portfolio project pages"><button type="button" disabled={page <= 1} onClick={() => { setSelected(null); setPage(value => value - 1); }}>Previous</button> <span>Page {page} · {total} projects</span> <button type="button" disabled={page * 25 >= total} onClick={() => { setSelected(null); setPage(value => value + 1); }}>Next</button></nav>
-        <form key={selected?.id ?? "new"} className="account-form" onSubmit={save}>
+        <form key={selected?.id ?? "new"} className="account-form" onSubmit={save} onInput={clearFormValidation}>
           {!selected && <label>Profile or company<select name="owner" required defaultValue=""><option value="" disabled>Select owner</option>
             {owners.map(owner => <option key={owner.type + owner.id} value={owner.id}>{owner.name} ({owner.type})</option>)}</select></label>}
           <label>Project title<input name="title" required maxLength={160} defaultValue={selected?.title} /></label>

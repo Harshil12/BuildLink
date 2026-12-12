@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { clearFormValidation, validatePassword, validateRequiredText } from "../lib/form-validation";
 
 type Mode = "register" | "login" | "verify";
 
@@ -14,6 +15,7 @@ export function AccountForm({ mode }: { mode: Mode }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateRequiredText(event.currentTarget) || mode === "register" && !validatePassword(event.currentTarget, "password")) return;
     setBusy(true);
     setMessage("");
     const data = new FormData(event.currentTarget);
@@ -54,18 +56,18 @@ export function AccountForm({ mode }: { mode: Mode }) {
         <p className="eyebrow">BuildLink account</p>
         <h1>{title}</h1>
         <p>{mode === "verify" ? "Enter the user ID and verification code from your email." : "Connect with the people shaping the built environment."}</p>
-        <form onSubmit={submit} className="account-form">
+        <form onSubmit={submit} onInput={clearFormValidation} className="account-form">
           {mode === "verify" ? <>
             <label>User ID<input name="userId" autoComplete="off" required maxLength={256} /></label>
             <label>Verification code<input name="token" autoComplete="off" required maxLength={8192} /></label>
           </> : <>
             <label>Email address<input name="email" type="email" autoComplete="email" required maxLength={256} /></label>
-            <label>Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required maxLength={256} minLength={mode === "register" ? 12 : undefined} /></label>
+            <label>Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} required maxLength={256} minLength={mode === "register" ? 12 : undefined} aria-describedby={mode === "register" ? "password-guidance" : undefined} /></label>
           </>}
-          {mode === "register" && <p className="form-hint">Use at least 12 characters, including uppercase, lowercase, a number and a symbol.</p>}
+          {mode === "register" && <p className="form-hint" id="password-guidance">Use at least 12 characters, including uppercase, lowercase, a number and a symbol.</p>}
           <button className="button button-primary" disabled={busy}>{busy ? "Please wait…" : title}</button>
         </form>
-        <p role="status" aria-live="polite">{message}</p>
+        <p className={message ? "form-feedback" : undefined} role="status" aria-live="polite">{message}</p>
         {mode === "login" && message.startsWith("Signed in.") && <p><Link href="/account/profile">Edit your profile</Link> · <Link href="/account/portfolio">Portfolio</Link> · <Link href="/account/verification">Verification</Link> · <Link href="/account/applications">Applications</Link> · <Link href="/account/enquiries">Enquiries</Link> · <Link href="/account/companies">Manage companies</Link> · <Link href="/account/jobs">Manage jobs</Link></p>}
         <p className="account-links"><Link href="/login">Sign in</Link> · <Link href="/register">Register</Link> · <Link href="/verify-email">Confirm email</Link> · <Link href="/forgot-password">Forgot password</Link></p>
       </section>

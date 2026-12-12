@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { clearFormValidation, validateRequiredText } from "../lib/form-validation";
 type Collaborator = { id: string; name: string; role: string; version: string };
 export function ProjectCollaborators({ projectId }: { projectId: string }) {
   const [items, setItems] = useState<Collaborator[]>([]);
@@ -13,7 +14,7 @@ export function ProjectCollaborators({ projectId }: { projectId: string }) {
     return () => controller.abort();
   }, [projectId]);
   async function change(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
+    event.preventDefault(); const form = event.currentTarget; if (!validateRequiredText(form)) return; const data = new FormData(form);
     try {
       const tokenResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" }); if (!tokenResponse.ok) throw new Error();
       const token = await tokenResponse.json() as { token: string };
@@ -37,7 +38,7 @@ export function ProjectCollaborators({ projectId }: { projectId: string }) {
   return <section><h2>Project collaborators</h2><p>Only add names and roles you have permission to publish.</p>
     <p role="status" aria-live="polite">{message}</p><label>Collaborator<select value={selected?.id ?? ""} onChange={event => setSelected(items.find(item => item.id === event.target.value) ?? null)}>
       <option value="">Add a collaborator</option>{items.map(item => <option key={item.id} value={item.id}>{item.name} · {item.role}</option>)}</select></label>
-    <form key={selected?.id ?? "new"} className="account-form" onSubmit={change}><label>Name<input name="name" maxLength={160} required defaultValue={selected?.name} /></label>
+    <form key={selected?.id ?? "new"} className="account-form" onSubmit={change} onInput={clearFormValidation}><label>Name<input name="name" maxLength={160} required defaultValue={selected?.name} /></label>
       <label>Role<input name="role" maxLength={160} required defaultValue={selected?.role} /></label><button className="button button-quiet">{selected ? "Save collaborator" : "Add collaborator"}</button></form>
     {selected && <button type="button" className="button button-quiet" onClick={() => void remove(selected)}>Remove collaborator</button>}
   </section>;

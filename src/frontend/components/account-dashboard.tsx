@@ -10,14 +10,16 @@ type Onboarding = { intendedUse: IntendedUse };
 export function AccountDashboard() {
   const [account, setAccount] = useState<Account | null>(null);
   const [message, setMessage] = useState("Loading your account…");
+  const [loading, setLoading] = useState(true);
   const [checklist, setChecklist] = useState<ChecklistItem[] | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [intendedUse, setIntendedUse] = useState<IntendedUse | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     fetch("/api/v1/auth/me", { cache: "no-store", signal: controller.signal })
-      .then(async response => { if (!response.ok) throw new Error(); setAccount(await response.json() as Account); setMessage(""); })
-      .catch(() => { if (!controller.signal.aborted) setMessage("Sign in to view your account."); });
+      .then(async response => { if (response.status === 401) { setMessage("Sign in to view your account."); return; } if (!response.ok) throw new Error(); setAccount(await response.json() as Account); setMessage(""); })
+      .catch(() => { if (!controller.signal.aborted) setMessage("Your account could not be loaded. Please try again."); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, []);
   useEffect(() => {
@@ -71,10 +73,10 @@ export function AccountDashboard() {
       setAccount(null); setChecklist(null); setSummary(null); setIntendedUse(null); setMessage("You have signed out.");
     } catch { setMessage("Unable to sign out. Please try again."); }
   }
-  return <main className="account-page"><Link className="wordmark" href="/">Build<span>Link</span></Link>
-    <section className="account-panel"><p className="eyebrow">BuildLink account</p><h1>Your account</h1>
+  return <main className="account-page account-dashboard"><Link className="wordmark" href="/">Build<span>Link</span></Link>
+    <section className="account-panel"><p className="eyebrow">Your workspace</p><h1>Your account</h1>
       <p role="status" aria-live="polite">{message}</p>
-      {!account ? <p><Link href="/login">Sign in</Link></p> : <>
+      {!account ? !loading && <p><Link className="button button-primary" href="/login">Sign in</Link></p> : <>
         <p>Signed in as {account.email}</p>
         {intendedUse && <section aria-labelledby="suggested-actions"><h2 id="suggested-actions">Suggested for you</h2>
           {intendedUse === "Professional" && <ul><li><Link href="/account/profile">Manage your professional profile</Link></li><li><Link href="/jobs">Explore jobs</Link></li><li><Link href="/account/applications">Track your applications</Link></li></ul>}
@@ -93,7 +95,7 @@ export function AccountDashboard() {
           <p>{checklist.filter(item => item.done).length} of {checklist.length} suggested steps completed</p>
           <ul>{checklist.map(item => <li key={item.label}>{item.done ? "Completed: " : "To do: "}<Link href={item.href}>{item.label}</Link></li>)}</ul>
         </section>}
-        <nav aria-label="Account navigation" className="account-navigation">
+        <h2 className="account-tools-heading">Your tools</h2><nav aria-label="Account navigation" className="account-navigation">
           <Link href="/account/profile">Professional profile</Link><Link href="/account/profile/details">Qualifications and experience</Link>
           <Link href="/account/portfolio">Portfolio</Link><Link href="/account/verification">Verification</Link>
           <Link href="/account/saved">Saved items</Link>

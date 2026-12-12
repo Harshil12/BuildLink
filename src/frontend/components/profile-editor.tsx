@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { clearFormValidation, validateHttpUrl, validateRequiredText } from "../lib/form-validation";
 import { BrandImages } from "./brand-images";
 import type { ProfessionalProfile } from "../lib/api-contracts";
 
@@ -38,6 +39,7 @@ export function ProfileEditor() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateRequiredText(event.currentTarget) || !validateHttpUrl(event.currentTarget, "website")) return;
     setBusy(true);
     setStatus("");
     const data = new FormData(event.currentTarget);
@@ -77,7 +79,7 @@ export function ProfileEditor() {
       <p>Choose whether your profile is public. Drafts are visible only to you.</p>
       <p role="status" aria-live="polite">{status}</p>
       {!ready && <Link href="/login">Sign in</Link>}
-      {ready && <form className="account-form" onSubmit={save}>
+      {ready && <form className="account-form" onSubmit={save} onInput={clearFormValidation}>
         <label>Full name<input name="fullName" required maxLength={120} defaultValue={profile?.fullName} /></label>
         <label>Profession<select name="categoryId" required defaultValue={profile?.categoryId ?? ""}>
           <option value="" disabled>Select a profession</option>

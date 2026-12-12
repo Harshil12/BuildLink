@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { TaxonomyFilter } from "../../components/taxonomy-picker";
+import { DiscoveryFilters } from "../../components/discovery-filters";
+import { ArrowUpRight, BriefcaseBusiness, MapPin } from "lucide-react";
 import type { PublicJob, PagedResult } from "../../lib/api-contracts";
 type Category = { id: string; name: string };
 type Filters = { q?: string; city?: string; companyId?: string; categoryId?: string; skillId?: string; employmentType?: string; workArrangement?: string; experience?: string; openOnly?: string; sort?: string; page?: string };
@@ -25,7 +27,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
     <header className="discovery-header"><Link className="wordmark" href="/">Build<span>Link</span></Link><Link href="/">Home</Link></header>
     <p className="eyebrow">Career opportunities</p><h1>Jobs and internships</h1>
     {filters.companyId && <p>Showing jobs for a selected company. <Link href="/jobs">View jobs from all companies</Link></p>}
-    <form className="discovery-form" action="/jobs">
+    <DiscoveryFilters hasFilters={[...query.keys()].some(key => key !== "page")}><form className="discovery-form" action="/jobs">
       {filters.companyId && <input type="hidden" name="companyId" value={filters.companyId} />}
       <label>Job title<input name="q" maxLength={100} defaultValue={filters.q} /></label>
       <label>City<input name="city" maxLength={100} defaultValue={filters.city} /></label>
@@ -40,12 +42,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       <label>Application status<select name="openOnly" defaultValue={filters.openOnly ?? ""}><option value="">All published jobs</option><option value="true">Applications open</option></select></label>
       <label>Sort by<select name="sort" defaultValue={filters.sort ?? "newest"}><option value="newest">Newest</option><option value="deadline">Nearest deadline</option></select></label>
       <button className="button button-primary">Search</button>
-    </form>
+    </form></DiscoveryFilters>
     {!results ? <p role="alert">Unable to load jobs. Please try again later.</p> :
       <section aria-label="Job results"><p>{results.total} {results.total === 1 ? "job" : "jobs"} found</p>
-        {results.items.length === 0 ? <p>No published jobs match these filters.</p> :
+        {results.items.length === 0 ? <div className="empty-state"><p>No published jobs match these filters.</p><Link className="text-link" href="/jobs">Clear filters</Link></div> :
           <div className="discovery-results">{results.items.map(job => <article className="discovery-result" key={job.id}>
-            <h2><Link href={"/jobs/" + job.slug}>{job.title}</Link></h2><p>{job.companyName} · {job.city} · {job.employmentType} · {job.workArrangement}</p></article>)}</div>}
+            <p className="result-kicker">{job.companyName}</p><h2><Link href={"/jobs/" + job.slug}>{job.title}</Link></h2><div className="result-meta"><span><MapPin size={15} aria-hidden="true" />{job.city}</span><span><BriefcaseBusiness size={15} aria-hidden="true" />{job.employmentType}</span><span>{job.workArrangement}</span></div><Link className="result-link" href={"/jobs/" + job.slug}>View opportunity <ArrowUpRight size={16} aria-hidden="true" /></Link></article>)}</div>}
         <nav className="pagination" aria-label="Results pages">
           {results.page > 1 && <Link href={pageLink(results.page - 1)}>Previous</Link>}
           {results.page * results.pageSize < results.total && <Link href={pageLink(results.page + 1)}>Next</Link>}

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
+import { clearFormValidation, validateUploadSize } from "../lib/form-validation";
 export function BrandImages({ ownerType, ownerId }: { ownerType: "professionals" | "companies"; ownerId: string }) {
   const [kinds, setKinds] = useState<string[]>([]);
   const [message, setMessage] = useState("");
@@ -15,6 +16,7 @@ export function BrandImages({ ownerType, ownerId }: { ownerType: "professionals"
   }, [base]);
   async function upload(event: FormEvent<HTMLFormElement>, kind: string) {
     event.preventDefault(); const form = event.currentTarget;
+    if (!validateUploadSize(form, "file")) return;
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
       if (!csrfResponse.ok) throw new Error();
@@ -40,7 +42,7 @@ export function BrandImages({ ownerType, ownerId }: { ownerType: "professionals"
       <div key={kind}><h3>{kind === "photo" ? "Profile photo" : kind === "logo" ? "Company logo" : "Cover image"}</h3>
         {kinds.includes(kind) && <><Image src={base + kind + "?v=" + revision} alt={kind} width={800} height={600} unoptimized className="portfolio-image" />
           <button type="button" className="button button-quiet" onClick={() => void remove(kind)}>Remove</button></>}
-        <form className="account-form" onSubmit={event => void upload(event, kind)}><label>Image<input type="file" name="file" required accept="image/jpeg,image/png" /></label>
+        <form className="account-form" onSubmit={event => void upload(event, kind)} onInput={clearFormValidation}><label>Image<input type="file" name="file" required accept="image/jpeg,image/png" /></label>
           <button className="button button-quiet">{kinds.includes(kind) ? "Replace image" : "Upload image"}</button></form>
       </div>)}
   </section>;

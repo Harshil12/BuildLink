@@ -1,8 +1,11 @@
 import Link from "next/link";
 import {
   ArrowUpRight,
+  BriefcaseBusiness,
+  Building2,
   Compass,
   MapPin,
+  UsersRound,
 } from "lucide-react";
 import { HomeSearch } from "../components/home-search";
 import Image from "next/image";
@@ -87,7 +90,7 @@ export default async function HomePage() {
 
       <section className="section shell">
         <div className="section-heading"><div><p className="eyebrow">Discover talent</p><h2>Professionals in the network.</h2></div><Link className="arrow-link" href="/professionals">View all professionals</Link></div>
-        {professionals === null ? <p>Professional profiles are temporarily unavailable.</p> : professionals.length === 0 ? <p>No published profiles yet.</p> :
+        {professionals === null ? <p className="empty-state">Professional profiles are temporarily unavailable. Please try again later.</p> : professionals.length === 0 ? <div className="empty-state"><p>No published profiles yet.</p><Link className="text-link" href="/register">Create your profile <ArrowUpRight size={15} aria-hidden="true" /></Link></div> :
           <div className="professional-grid">{professionals.map(profile => <article className="person-card" key={profile.id}><div className="person-content">
             {professionalImages[profile.id] && <Image src={"/api/v1/brand-images/professionals/" + profile.id + "/photo"} alt={profile.fullName} width={320} height={320} unoptimized className="profile-photo" />}
             <p className="role">{profile.headline} · {profile.city}</p><h3><Link href={"/professionals/" + profile.slug}>{profile.fullName}</Link></h3>
@@ -97,7 +100,7 @@ export default async function HomePage() {
 
       <section className="feature-band"><div className="section shell">
         <div className="section-heading"><div><p className="eyebrow">Studios and companies</p><h2>Find a practice for your project.</h2></div><Link className="arrow-link" href="/companies">View all companies</Link></div>
-        {companies === null ? <p>Companies are temporarily unavailable.</p> : companies.length === 0 ? <p>No published companies yet.</p> :
+        {companies === null ? <p className="empty-state">Companies are temporarily unavailable. Please try again later.</p> : companies.length === 0 ? <div className="empty-state"><p>No published companies yet.</p><Link className="text-link" href="/register">Join as a company <ArrowUpRight size={15} aria-hidden="true" /></Link></div> :
           <div className="professional-grid">{companies.map(company => <article className="person-card" key={company.id}><div className="person-content">
             {companyImages[company.id] && <Image src={"/api/v1/brand-images/companies/" + company.id + "/logo"} alt={company.name + " logo"} width={320} height={320} unoptimized className="profile-photo" />}
             <p className="role">{company.city}</p><h3><Link href={"/companies/" + company.slug}>{company.name}</Link></h3>
@@ -106,7 +109,7 @@ export default async function HomePage() {
 
       <section className="section shell">
         <div className="section-heading"><div><p className="eyebrow">Career opportunities</p><h2>Latest jobs and internships.</h2></div><Link className="arrow-link" href="/jobs">View all jobs</Link></div>
-        {jobs === null ? <p>Jobs are temporarily unavailable.</p> : jobs.length === 0 ? <p>No published jobs yet.</p> :
+        {jobs === null ? <p className="empty-state">Jobs are temporarily unavailable. Please try again later.</p> : jobs.length === 0 ? <div className="empty-state"><p>No published jobs yet.</p><Link className="text-link" href="/jobs">Explore opportunities <ArrowUpRight size={15} aria-hidden="true" /></Link></div> :
           <div className="job-list">{jobs.map(job => <Link href={"/jobs/" + job.slug} className="job-row" key={job.id}><div>
             <p className="role">{job.companyName}</p><h3>{job.title}</h3><p>{job.city} · {job.employmentType}</p>
             {(job.minExperience !== null || job.maxExperience !== null) && <p>Experience: {job.minExperience ?? 0}–{job.maxExperience ?? "more"} years</p>}</div><ArrowUpRight size={18} /></Link>)}</div>}
@@ -131,10 +134,10 @@ export default async function HomePage() {
           <div className="section-heading">
             <div><p className="eyebrow">How it works</p><h2>Better connections for the work ahead.</h2></div>
           </div>
-          <div className="professional-grid">
-            <article className="person-content"><h3>For clients</h3><p>Discover professionals and studios for your project.</p></article>
-            <article className="person-content"><h3>For professionals</h3><p>Showcase your work and find opportunities in your discipline.</p></article>
-            <article className="person-content"><h3>For companies</h3><p>Present your practice and connect with industry talent.</p></article>
+          <div className="professional-grid audience-grid">
+            <article className="audience-card"><span className="audience-icon"><UsersRound size={22} aria-hidden="true" /></span><h3>For clients</h3><p>Discover professionals and studios for your project.</p><Link href="/professionals">Find professionals <ArrowUpRight size={16} aria-hidden="true" /></Link></article>
+            <article className="audience-card"><span className="audience-icon"><BriefcaseBusiness size={22} aria-hidden="true" /></span><h3>For professionals</h3><p>Showcase your work and find opportunities in your discipline.</p><Link href="/jobs">Explore jobs <ArrowUpRight size={16} aria-hidden="true" /></Link></article>
+            <article className="audience-card"><span className="audience-icon"><Building2 size={22} aria-hidden="true" /></span><h3>For companies</h3><p>Present your practice and connect with industry talent.</p><Link href="/register">Join BuildLink <ArrowUpRight size={16} aria-hidden="true" /></Link></article>
           </div>
         </div>
       </section>

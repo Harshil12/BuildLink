@@ -1,11 +1,12 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { clearFormValidation, validatePassword, validateRequiredText } from "../lib/form-validation";
 export function RecoveryForm({ mode }: { mode: "forgot" | "reset" }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setBusy(true); setMessage("");
+    event.preventDefault(); if (!validateRequiredText(event.currentTarget) || mode === "reset" && !validatePassword(event.currentTarget, "password")) return; setBusy(true); setMessage("");
     const form = new FormData(event.currentTarget);
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
@@ -24,7 +25,7 @@ export function RecoveryForm({ mode }: { mode: "forgot" | "reset" }) {
   return <main className="account-page"><Link className="wordmark" href="/">Build<span>Link</span></Link>
     <section className="account-panel"><p className="eyebrow">BuildLink account</p>
       <h1>{mode === "forgot" ? "Reset your password" : "Choose a new password"}</h1>
-      <form className="account-form" onSubmit={submit}>
+      <form className="account-form" onSubmit={submit} onInput={clearFormValidation}>
         {mode === "forgot" ? <label>Email address<input name="email" type="email" autoComplete="email" required maxLength={256} /></label> : <>
           <label>User ID<input name="userId" required maxLength={256} /></label>
           <label>Reset code<input name="token" required maxLength={8192} /></label>

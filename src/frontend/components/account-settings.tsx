@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { DeletionRequest, PagedResult } from "../lib/api-contracts";
+import { clearFormValidation, validatePassword } from "../lib/form-validation";
 type Readiness = { ownedCompanies: { id: string; name: string }[]; isAdministrator: boolean };
 export function AccountSettings() {
   const [requests, setRequests] = useState<DeletionRequest[]>([]);
@@ -37,6 +38,7 @@ export function AccountSettings() {
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    if (!validatePassword(form, "newPassword")) return;
     const data = new FormData(form);
     if (data.get("newPassword") !== data.get("confirmPassword")) { setPasswordMessage("New passwords do not match."); return; }
     setPasswordBusy(true); setPasswordMessage("");
@@ -54,7 +56,7 @@ export function AccountSettings() {
   return <main className="account-page"><Link className="wordmark" href="/">Build<span>Link</span></Link>
     <section className="account-panel"><p className="eyebrow">Your account</p><h1>Account settings</h1>
       <h2>Change password</h2><p>Use at least 12 characters, including uppercase and lowercase letters, a number and a symbol.</p>
-      {ready && <form className="account-form" onSubmit={changePassword}>
+      {ready && <form className="account-form" onSubmit={changePassword} onInput={clearFormValidation}>
         <label>Current password<input name="currentPassword" type="password" required maxLength={256} autoComplete="current-password" /></label>
         <label>New password<input name="newPassword" type="password" required minLength={12} maxLength={256} autoComplete="new-password" /></label>
         <label>Confirm new password<input name="confirmPassword" type="password" required minLength={12} maxLength={256} autoComplete="new-password" /></label>

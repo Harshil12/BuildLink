@@ -17,7 +17,7 @@ export function HomeSearch() {
     <label>Search for<select name="mode" value={mode} onChange={event => setMode(event.target.value)}>
       <option value="professionals">Professionals</option><option value="companies">Companies</option><option value="jobs">Jobs</option>
     </select></label>
-    <label>Keyword<input name="q" maxLength={100} placeholder="Name, role or company" /></label>
+    <label>Keyword<input name="q" maxLength={100} placeholder={mode === "jobs" ? "Job title or skill" : mode === "companies" ? "Company or service" : "Name or profession"} /></label>
     <label>City<input name="city" maxLength={100} placeholder="Mumbai" /></label>
     <button className="button button-primary">Search BuildLink</button>
   </form>;

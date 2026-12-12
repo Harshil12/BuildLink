@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { clearFormValidation, validateRequiredText } from "../lib/form-validation";
 type Onboarding = { intendedUse: string; city: string; isComplete: boolean; version: string };
 export function OnboardingForm() {
   const [item, setItem] = useState<Onboarding | null>(null);
@@ -18,6 +19,7 @@ export function OnboardingForm() {
   }, []);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateRequiredText(event.currentTarget)) return;
     const form = new FormData(event.currentTarget);
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
@@ -35,7 +37,7 @@ export function OnboardingForm() {
     <section className="account-panel"><p className="eyebrow">Getting started</p><h1>Set up your account</h1>
       <p>Choose how you plan to use BuildLink. You can change this later and use more than one part of the platform.</p>
       <p role="status" aria-live="polite">{message}</p>
-      {ready && <form className="account-form" onSubmit={submit}>
+      {ready && <form className="account-form" onSubmit={submit} onInput={clearFormValidation}>
         <label>Primary use<select name="intendedUse" defaultValue={item?.intendedUse ?? "Professional"}>
           <option value="Professional">Professional</option><option value="Company">Company or studio</option><option value="Client">Client</option></select></label>
         <label>City<input name="city" required maxLength={100} defaultValue={item?.city ?? "Mumbai"} /></label>

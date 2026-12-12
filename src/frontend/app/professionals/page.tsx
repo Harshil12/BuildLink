@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { TaxonomyFilter } from "../../components/taxonomy-picker";
+import { DiscoveryFilters } from "../../components/discovery-filters";
+import { ArrowUpRight, BadgeCheck, MapPin } from "lucide-react";
 
 type Category = { id: string; name: string };
 type Profile = { id: string; slug: string; fullName: string; headline: string; city: string; yearsExperience: number | null; isProfessionallyReviewed: boolean };
@@ -39,7 +41,7 @@ export default async function ProfessionalsPage({ searchParams }: { searchParams
     <header className="discovery-header"><Link className="wordmark" href="/">Build<span>Link</span></Link><Link href="/">Home</Link></header>
     <p className="eyebrow">BuildLink network</p><h1>Find professionals</h1>
     <p className="lede">Discover people working across the built environment.</p>
-    <form className="discovery-form" action="/professionals">
+    <DiscoveryFilters hasFilters={[...query.keys()].some(key => key !== "page")}><form className="discovery-form" action="/professionals">
       <label>Keyword<input name="q" maxLength={100} defaultValue={filters.q} placeholder="Name or headline" /></label>
       <label>City<input name="city" maxLength={100} defaultValue={filters.city} placeholder="Mumbai" /></label>
       <label>State<input name="state" maxLength={100} defaultValue={filters.state} placeholder="Maharashtra" /></label>
@@ -56,16 +58,17 @@ export default async function ProfessionalsPage({ searchParams }: { searchParams
       <label>Credential review<select name="reviewed" defaultValue={filters.reviewed ?? ""}><option value="">Any review status</option><option value="true">Reviewed by BuildLink</option></select></label>
       <label>Sort by<select name="sort" defaultValue={filters.sort ?? "name"}><option value="name">Name</option><option value="experience">Experience</option></select></label>
       <button className="button button-primary">Search</button>
-    </form>
+    </form></DiscoveryFilters>
     {error ? <p role="alert">Unable to load professionals. Please try again later.</p> :
       results && <section aria-label="Search results">
         <p>{results.total} {results.total === 1 ? "professional" : "professionals"} found</p>
-        {results.items.length === 0 ? <p>No published profiles match these filters.</p> :
+        {results.items.length === 0 ? <div className="empty-state"><p>No published profiles match these filters.</p><Link className="text-link" href="/professionals">Clear filters</Link></div> :
           <div className="discovery-results">{results.items.map(profile =>
             <article className="discovery-result" key={profile.id}>
-              <h2><Link href={"/professionals/" + profile.slug}>{profile.fullName}</Link></h2>
-              <p>{profile.headline} · {profile.city}{profile.yearsExperience !== null ? " · " + profile.yearsExperience + " years" : ""}</p>
-              {profile.isProfessionallyReviewed && <p>Credentials reviewed by BuildLink</p>}
+              <div className="result-card-heading"><span className="result-avatar" aria-hidden="true">{profile.fullName.trim().charAt(0).toUpperCase()}</span><div><h2><Link href={"/professionals/" + profile.slug}>{profile.fullName}</Link></h2><p className="result-subtitle">{profile.headline}</p></div></div>
+              <div className="result-meta"><span><MapPin size={15} aria-hidden="true" />{profile.city}</span>{profile.yearsExperience !== null && <span>{profile.yearsExperience} years of experience</span>}</div>
+              {profile.isProfessionallyReviewed && <p className="result-reviewed"><BadgeCheck size={15} aria-hidden="true" /> Credentials reviewed by BuildLink</p>}
+              <Link className="result-link" href={"/professionals/" + profile.slug}>View profile <ArrowUpRight size={16} aria-hidden="true" /></Link>
             </article>)}</div>}
         <nav className="pagination" aria-label="Results pages">
           {results.page > 1 && <Link href={pageLink(results.page - 1)}>Previous</Link>}

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import type { CompanyLocation, PagedResult } from "../lib/api-contracts";
+import { clearFormValidation, validateRequiredText } from "../lib/form-validation";
 export function CompanyLocations({ companyId }: { companyId: string }) {
   const [items, setItems] = useState<CompanyLocation[]>([]);
   const [message, setMessage] = useState("Loading locations…");
@@ -27,11 +28,11 @@ export function CompanyLocations({ companyId }: { companyId: string }) {
     } catch { setMessage("Unable to update the location."); }
   }
   function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const form = new FormData(event.currentTarget);
+    event.preventDefault(); if (!validateRequiredText(event.currentTarget)) return; const form = new FormData(event.currentTarget);
     void change("POST", undefined, { city: form.get("city"), state: form.get("state"), country: form.get("country") });
   }
   return <section><h2>Office locations</h2><p role="status" aria-live="polite">{message}</p>
-    <form className="account-form" onSubmit={submit}>
+    <form className="account-form" onSubmit={submit} onInput={clearFormValidation}>
       <label>City<input name="city" required maxLength={100} /></label><label>State<input name="state" required maxLength={100} /></label>
       <label>Country<input name="country" required maxLength={100} defaultValue="India" /></label><button className="button button-quiet">Add location</button>
     </form>{items.map(item => <article className="discovery-result" key={item.id}><p>{item.city}, {item.state}, {item.country}</p>

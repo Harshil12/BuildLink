@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { clearFormValidation, validateRange, validateRequiredText } from "../lib/form-validation";
 type Entry = { id: string; kind: string; title: string; organisation: string; description: string; startYear: number | null; endYear: number | null; version: string };
 const kinds = ["Qualification", "Certification", "Registration", "Experience", "Skill", "Software", "Language"];
 export function ProfileEntries() {
@@ -19,7 +20,7 @@ export function ProfileEntries() {
     return () => controller.abort();
   }, [page, revision]);
   async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setMessage("");
+    event.preventDefault(); if (!validateRequiredText(event.currentTarget) || !validateRange(event.currentTarget, "startYear", "endYear", "End year")) return; setMessage("");
     const data = new FormData(event.currentTarget);
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
@@ -52,7 +53,7 @@ export function ProfileEntries() {
       {ready && <><label>Detail<select value={selected?.id ?? ""} onChange={event => setSelected(items.find(item => item.id === event.target.value) ?? null)}>
         <option value="">Add a detail</option>{selected && !items.some(item => item.id === selected.id) && <option value={selected.id}>{selected.kind}: {selected.title} (current detail)</option>}{items.map(item => <option key={item.id} value={item.id}>{item.kind}: {item.title}</option>)}</select></label>
         <nav aria-label="Profile detail pages"><button type="button" disabled={page <= 1} onClick={() => { setSelected(null); setPage(value => value - 1); }}>Previous</button> <span>Page {page} · {total} details</span> <button type="button" disabled={page * 25 >= total} onClick={() => { setSelected(null); setPage(value => value + 1); }}>Next</button></nav>
-        <form key={selected?.id ?? "new"} className="account-form" onSubmit={save}>
+        <form key={selected?.id ?? "new"} className="account-form" onSubmit={save} onInput={clearFormValidation}>
           <label>Type<select name="kind" defaultValue={selected?.kind ?? "Qualification"}>{kinds.map(kind => <option key={kind}>{kind}</option>)}</select></label>
           <label>Title<input name="title" required maxLength={160} defaultValue={selected?.title} /></label>
           <label>Organisation (optional)<input name="organisation" maxLength={160} defaultValue={selected?.organisation} /></label>
