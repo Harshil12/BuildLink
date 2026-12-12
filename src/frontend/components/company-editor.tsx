@@ -41,6 +41,7 @@ export function CompanyEditor() {
     setStatus("");
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
+      if (csrfResponse.status === 429) { setStatus("Too many requests. Wait a minute, then try saving again; your entries are still here."); return; }
       if (!csrfResponse.ok) throw new Error();
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/companies" + (selected ? "/" + selected.id : ""), {
@@ -90,13 +91,13 @@ export function CompanyEditor() {
           <button className="button button-primary" disabled={busy}>{busy ? "Saving…" : selected ? "Save company" : "Create draft"}</button>
         </form>
         {selected?.isPublished && <p><Link href={"/companies/" + selected.slug}>View public company</Link></p>}
-        {selected && <CompanyMembers key={selected.id} companyId={selected.id} />}
-        {selected && <CompanyLocations key={selected.id} companyId={selected.id} />}
-        {selected && <CompanySpecialisations key={selected.id} companyId={selected.id} companyVersion={selected.version} onVersion={version => {
+        {selected && <CompanyMembers key={"members-" + selected.id} companyId={selected.id} />}
+        {selected && <CompanyLocations key={"locations-" + selected.id} companyId={selected.id} />}
+        {selected && <CompanySpecialisations key={"specialisations-" + selected.id} companyId={selected.id} companyVersion={selected.version} onVersion={version => {
           setSelected(current => current?.id === selected.id ? { ...current, version } : current);
           setCompanies(current => current.map(company => company.id === selected.id ? { ...company, version } : company));
         }} />}
-        {selected && <BrandImages key={selected.id} ownerType="companies" ownerId={selected.id} />}
+        {selected && <BrandImages key={"images-" + selected.id} ownerType="companies" ownerId={selected.id} />}
       </>}
     </section>
   </main>;

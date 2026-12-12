@@ -12,6 +12,7 @@ export function EnquiryForm({ recipientId, type }: { recipientId: string; type: 
     const form = new FormData(event.currentTarget);
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
+      if (csrfResponse.status === 429) { setMessage("Too many requests. Wait a minute, then try again; your enquiry is still here."); return; }
       if (!csrfResponse.ok) throw new Error();
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/enquiries", { method: "POST",

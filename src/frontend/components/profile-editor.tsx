@@ -46,6 +46,7 @@ export function ProfileEditor() {
     const data = new FormData(event.currentTarget);
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
+      if (csrfResponse.status === 429) { setStatus("Too many requests. Wait a minute, then try saving again; your entries are still here."); return; }
       if (!csrfResponse.ok) throw new Error();
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/professional-profile/me", {

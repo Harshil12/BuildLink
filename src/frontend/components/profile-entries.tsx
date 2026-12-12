@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { clearFormValidation, validateRange, validateRequiredText } from "../lib/form-validation";
+import { actionError } from "../lib/api-errors";
 type Entry = { id: string; kind: string; title: string; organisation: string; description: string; startYear: number | null; endYear: number | null; version: string };
 const kinds = ["Qualification", "Certification", "Registration", "Experience", "Skill", "Software", "Language"];
 export function ProfileEntries() {
@@ -32,7 +33,7 @@ export function ProfileEntries() {
         body: JSON.stringify({ kind: data.get("kind"), title: data.get("title"), organisation: data.get("organisation"),
           description: data.get("description"), startYear: start ? Number(start) : null, endYear: end ? Number(end) : null,
           ...(selected ? { version: selected.version } : {}) }) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to save this detail.")); return; }
       const entry = await response.json() as Entry;
       setItems(current => [...current.filter(item => item.id !== entry.id), entry]); setSelected(entry); setRevision(value => value + 1); setMessage("Detail saved.");
     } catch { setMessage("Unable to save. Create your profile first and check the details."); }
@@ -43,7 +44,7 @@ export function ProfileEntries() {
       if (!csrfResponse.ok) throw new Error();
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/profile-entries/" + entry.id, { method: "DELETE", headers: { "X-CSRF-TOKEN": csrf.token } });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to remove the detail.")); return; }
       setItems(current => current.filter(item => item.id !== entry.id)); setSelected(null); setRevision(value => value + 1); setMessage("Detail removed.");
     } catch { setMessage("Unable to remove the detail."); }
   }

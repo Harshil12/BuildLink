@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { CompanyLocation, PagedResult } from "../lib/api-contracts";
 import { clearFormValidation, validateRequiredText } from "../lib/form-validation";
+import { actionError } from "../lib/api-errors";
 export function CompanyLocations({ companyId }: { companyId: string }) {
   const [items, setItems] = useState<CompanyLocation[]>([]);
   const [message, setMessage] = useState("Loading locations…");
@@ -22,7 +23,7 @@ export function CompanyLocations({ companyId }: { companyId: string }) {
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/companies/" + companyId + "/locations" + (id ? "/" + id : ""), {
         method, headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, ...(body ? { body: JSON.stringify(body) } : {}) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to update the location.")); return; }
       setRevision(value => value + 1);
       setMessage("Location updated.");
     } catch { setMessage("Unable to update the location."); }

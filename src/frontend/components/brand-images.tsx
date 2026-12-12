@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { clearFormValidation, validateUploadSize } from "../lib/form-validation";
+import { actionError } from "../lib/api-errors";
 export function BrandImages({ ownerType, ownerId }: { ownerType: "professionals" | "companies"; ownerId: string }) {
   const [kinds, setKinds] = useState<string[]>([]);
   const [message, setMessage] = useState("");
@@ -22,7 +23,8 @@ export function BrandImages({ ownerType, ownerId }: { ownerType: "professionals"
       if (!csrfResponse.ok) throw new Error();
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch(base + kind, { method: "POST", headers: { "X-CSRF-TOKEN": csrf.token }, body: new FormData(form) });
-      if (!response.ok) throw new Error();
+      if (response.status === 400) { setMessage("This image could not be accepted. Use a supported JPEG or PNG within the size limit."); return; }
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to upload the image.")); return; }
       setKinds(current => Array.from(new Set([...current, kind]))); setRevision(Date.now()); form.reset(); setMessage("Image saved.");
     } catch { setMessage("Unable to upload. Use a JPEG or PNG under 5 MB."); }
   }
@@ -32,7 +34,7 @@ export function BrandImages({ ownerType, ownerId }: { ownerType: "professionals"
       if (!csrfResponse.ok) throw new Error();
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch(base + kind, { method: "DELETE", headers: { "X-CSRF-TOKEN": csrf.token } });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to remove the image.")); return; }
       setKinds(current => current.filter(item => item !== kind)); setMessage("Image removed.");
     } catch { setMessage("Unable to remove the image."); }
   }

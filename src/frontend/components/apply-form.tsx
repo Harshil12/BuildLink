@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { actionError } from "../lib/api-errors";
 
 export function ApplyForm({ jobId }: { jobId: string }) {
   const [message, setMessage] = useState("");
@@ -19,6 +20,7 @@ export function ApplyForm({ jobId }: { jobId: string }) {
     setBusy(true); setMessage("");
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
+      if (csrfResponse.status === 429) { setMessage("Too many requests. Wait a minute, then try again; your application is still here."); return; }
       if (!csrfResponse.ok) throw new Error();
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/jobs/" + jobId + "/applications", {
@@ -27,7 +29,7 @@ export function ApplyForm({ jobId }: { jobId: string }) {
       });
       if (response.status === 401) { setMessage("Sign in to apply."); return; }
       if (response.status === 409) { setMessage("Create a professional profile first and ensure you do not already have an active application."); return; }
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to submit the application. Please try again.")); return; }
       setMessage("Application submitted.");
     } catch { setMessage("Unable to submit the application. Please try again."); }
     finally { setBusy(false); }

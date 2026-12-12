@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { clearFormValidation, validateRequiredText, validateUploadSize } from "../lib/form-validation";
+import { actionError } from "../lib/api-errors";
 type Resume = { id: string; displayName: string; createdAtUtc: string };
 export function ResumeManager() {
   const [items, setItems] = useState<Resume[]>([]);
@@ -22,7 +23,8 @@ export function ResumeManager() {
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/account/resumes", { method: "POST", headers: { "X-CSRF-TOKEN": csrf.token }, body: new FormData(form) });
       if (response.status === 503) { setMessage("Resume uploads are temporarily unavailable. Please try again later."); return; }
-      if (!response.ok) throw new Error();
+      if (response.status === 400) { setMessage("This file could not be accepted. Choose a valid PDF within the size limit."); return; }
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to upload the resume.")); return; }
       const item = await response.json() as Resume;
       setItems(current => [item, ...current]); form.reset(); setMessage("Resume uploaded.");
     } catch { setMessage("Unable to upload. Use a PDF under 5 MB and try again."); }
@@ -34,7 +36,7 @@ export function ResumeManager() {
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/account/resumes/" + id, { method: "DELETE", headers: { "X-CSRF-TOKEN": csrf.token } });
       if (response.status === 409) { setMessage("This resume is attached to an application and cannot be removed yet."); return; }
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to remove the resume.")); return; }
       setItems(current => current.filter(item => item.id !== id)); setMessage("Resume removed.");
     } catch { setMessage("Unable to remove the resume."); }
   }

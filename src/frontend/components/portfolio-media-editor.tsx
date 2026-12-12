@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { clearFormValidation, validateUploadSize } from "../lib/form-validation";
+import { actionError } from "../lib/api-errors";
 type Media = { id: string; caption: string; isCover: boolean };
 export function PortfolioMediaEditor({ projectId }: { projectId: string }) {
   const [items, setItems] = useState<Media[]>([]);
@@ -26,7 +27,8 @@ export function PortfolioMediaEditor({ projectId }: { projectId: string }) {
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/portfolio-projects/" + projectId + "/media", {
         method: "POST", headers: { "X-CSRF-TOKEN": csrf.token }, body: data });
-      if (!response.ok) throw new Error();
+      if (response.status === 400) { setMessage("This image could not be accepted. Use a supported JPEG or PNG within the size limit."); return; }
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to upload the image.")); return; }
       const media = await response.json() as Media;
       setItems(current => [...current, media]); form.reset(); setMessage("Image uploaded.");
     } catch { setMessage("Unable to upload. Use a JPEG or PNG under 5 MB and try again."); }

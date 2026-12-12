@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("registration, profile preference and public discovery work against the real API", async ({ page, request }) => {
   test.skip(process.env.BUILDLINK_FULL_STACK !== "1", "Requires the isolated API, database and Mailpit.");
+  page.on("response", response => { if (response.url().includes("/api/v1/") && response.status() >= 400 && response.request().method() !== "GET") console.log(`API ${response.request().method()} ${new URL(response.url()).pathname}: ${response.status()}`); });
   if (process.env.BUILDLINK_MOBILE === "1") await page.setViewportSize({ width: 390, height: 844 });
   const email = `browser-${Date.now()}-${Math.floor(Math.random() * 100000)}@example.invalid`;
   const password = "Example-password-483!";
@@ -40,4 +41,44 @@ test("registration, profile preference and public discovery work against the rea
   await expect(page.getByText("This professional prefers to respond by phone.", { exact: false })).toBeVisible();
   await page.goto("/professionals?q=Full%20stack%20test%20architect");
   await expect(page.getByText("Full stack test architect", { exact: false }).first()).toBeVisible();
+
+  const companyName = `Example studio ${Date.now()}`;
+  await page.goto("/account/companies");
+  await page.getByLabel("Company name").fill(companyName); await page.getByLabel("City").fill("Mumbai");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByRole("status").first()).toContainText("Company saved.");
+  await page.getByLabel("Make this company public").check(); await page.getByRole("button", { name: "Save company" }).click();
+  await expect(page.getByRole("link", { name: "View public company" })).toBeVisible();
+  const companyHref = await page.getByRole("link", { name: "View public company" }).getAttribute("href");
+
+  await page.goto("/account/jobs");
+  await page.getByRole("combobox", { name: "Company", exact: true }).selectOption({ label: companyName });
+  const jobTitle = `Example role ${Date.now()}`;
+  await page.getByLabel("Title", { exact: true }).fill(jobTitle); await page.getByLabel("City").fill("Mumbai");
+  await page.getByLabel("Description", { exact: true }).fill("An example role for the isolated browser test.");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByRole("status").first()).toContainText("Job saved.");
+  await page.getByLabel("Publish this job").check();
+  const [securityToken] = await Promise.all([
+    page.waitForResponse(response => response.url().includes("/api/v1/auth/csrf")),
+    page.getByRole("button", { name: "Save job", exact: true }).click(),
+  ]);
+  if (securityToken.status() === 429) {
+    await expect(page.getByRole("status").first()).toContainText("Too many requests");
+    // The isolated authentication limiter has a one-minute fixed window.
+    await page.waitForTimeout(61_000);
+    await page.getByRole("button", { name: "Save job", exact: true }).click();
+  }
+  await expect(page.getByRole("link", { name: "View published job" })).toBeVisible();
+  await page.getByRole("link", { name: "View published job" }).click();
+  await page.getByLabel("Cover letter (optional)").fill("Example application for the isolated browser test.");
+  await page.getByRole("button", { name: "Submit application" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Application submitted" })).toBeVisible();
+
+  await page.goto(companyHref!);
+  await page.getByLabel("Project title").fill("Example project"); await page.getByLabel("Project type").fill("Design");
+  await page.getByLabel("Location", { exact: true }).fill("Mumbai"); await page.getByLabel("Contact email").fill(email);
+  await page.getByLabel("Project description").fill("Example enquiry for the isolated browser test.");
+  await page.getByRole("button", { name: "Send enquiry" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Enquiry submitted" })).toBeVisible();
 });

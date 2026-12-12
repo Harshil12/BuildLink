@@ -39,6 +39,7 @@ export function PortfolioEditor() {
     if (!owner && !selected) { setMessage("Choose a profile or company."); setBusy(false); return; }
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
+      if (csrfResponse.status === 429) { setMessage("Too many requests. Wait a minute, then try saving again; your entries are still here."); return; }
       if (!csrfResponse.ok) throw new Error();
       const csrf = await csrfResponse.json() as { token: string };
       const year = String(data.get("completionYear") ?? "");
@@ -90,8 +91,8 @@ export function PortfolioEditor() {
           {selected && <label className="checkbox-label"><input type="checkbox" name="isPublished" defaultChecked={selected.isPublished} /> Publish this project</label>}
           <button className="button button-primary" disabled={busy}>{busy ? "Saving…" : selected ? "Save project" : "Create draft"}</button>
         </form>{selected?.isPublished && <p><Link href={"/portfolio/" + selected.id}>View public project</Link></p>}
-        {selected && <PortfolioMediaEditor key={selected.id} projectId={selected.id} />}
-        {selected && <ProjectCollaborators key={selected.id} projectId={selected.id} />}
+        {selected && <PortfolioMediaEditor key={"media-" + selected.id} projectId={selected.id} />}
+        {selected && <ProjectCollaborators key={"collaborators-" + selected.id} projectId={selected.id} />}
         {selected && <button type="button" className="button button-quiet" onClick={() => void removeProject(selected)}>Delete project</button>}
       </>}
     </section></main>;

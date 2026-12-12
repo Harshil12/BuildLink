@@ -21,6 +21,7 @@ export function AccountForm({ mode }: { mode: Mode }) {
     const data = new FormData(event.currentTarget);
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
+      if (csrfResponse.status === 429) { setMessage("Too many requests. Wait a minute and try again."); return; }
       if (!csrfResponse.ok) throw new Error("Unable to start a secure session.");
       const csrf = await csrfResponse.json() as { token: string };
       const body = mode === "verify"

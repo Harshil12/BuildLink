@@ -46,6 +46,7 @@ export function JobEditor() {
     setBusy(true); setStatus("");
     try {
       const tokenResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
+      if (tokenResponse.status === 429) { setStatus("Too many requests. Wait a minute, then try saving again; your entries are still here."); return; }
       if (!tokenResponse.ok) throw new Error();
       const token = await tokenResponse.json() as { token: string };
       const response = await fetch("/api/v1/companies/" + companyId + "/jobs" + (selected ? "/" + selected.id : ""), {
@@ -94,11 +95,11 @@ export function JobEditor() {
           {selected && <label className="checkbox-label"><input name="isPublished" type="checkbox" defaultChecked={selected.isPublished} /> Publish this job</label>}
           <button className="button button-primary" disabled={busy}>{busy ? "Saving…" : selected ? "Save job" : "Create draft"}</button>
         </form>{selected?.isPublished && <p><Link href={"/jobs/" + selected.slug}>View published job</Link></p>}
-        {selected && <JobSkills key={selected.id} companyId={companyId} jobId={selected.id} jobVersion={selected.version} onVersion={version => {
+        {selected && <JobSkills key={"skills-" + selected.id} companyId={companyId} jobId={selected.id} jobVersion={selected.version} onVersion={version => {
           setSelected(current => current?.id === selected.id ? { ...current, version } : current);
           setJobs(current => current.map(job => job.id === selected.id ? { ...job, version } : job));
         }} />}
-        {selected && <ApplicantList key={selected.id} companyId={companyId} jobId={selected.id} />}</>}
+        {selected && <ApplicantList key={"applicants-" + selected.id} companyId={companyId} jobId={selected.id} />}</>}
       <p><Link href="/account/companies">Manage companies</Link></p>
     </section></main>;
 }

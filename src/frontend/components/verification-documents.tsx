@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { clearFormValidation, validateUploadSize } from "../lib/form-validation";
+import { actionError } from "../lib/api-errors";
 type Document = { id: string };
 export function VerificationDocuments({ requestId }: { requestId: string }) {
   const [items, setItems] = useState<Document[]>([]);
@@ -22,7 +23,8 @@ export function VerificationDocuments({ requestId }: { requestId: string }) {
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/verification-requests/" + requestId + "/documents", { method: "POST",
         headers: { "X-CSRF-TOKEN": csrf.token }, body: new FormData(form) });
-      if (!response.ok) throw new Error();
+      if (response.status === 400) { setMessage("This image could not be accepted. Use a supported JPEG or PNG within the size limit."); return; }
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to upload the document.")); return; }
       const document = await response.json() as Document;
       setItems(current => [...current, document]); form.reset(); setMessage("Document uploaded.");
     } catch { setMessage("Unable to upload. Use a JPEG or PNG under 5 MB."); }
@@ -33,7 +35,7 @@ export function VerificationDocuments({ requestId }: { requestId: string }) {
       if (!csrfResponse.ok) throw new Error();
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/verification-documents/" + id, { method: "DELETE", headers: { "X-CSRF-TOKEN": csrf.token } });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to remove the document.")); return; }
       setItems(current => current.filter(item => item.id !== id)); setMessage("Document removed.");
     } catch { setMessage("Unable to remove the document. The request may have already been reviewed."); }
   }

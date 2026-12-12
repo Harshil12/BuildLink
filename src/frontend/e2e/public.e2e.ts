@@ -163,3 +163,35 @@ test("company form explains a rejected save without discarding entries", async (
   await expect(page.getByRole("status").first()).toContainText("do not have permission");
   await expect(name).toHaveValue("Example company");
 });
+
+test("resume upload explains a server size rejection and preserves the selection", async ({ page }) => {
+  await page.route("**/api/v1/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/v1/account/resumes" && route.request().method() === "GET") await route.fulfill({ json: [] });
+    else if (path === "/api/v1/account/resumes") await route.fulfill({ status: 413 });
+    else if (path === "/api/v1/auth/csrf") await route.fulfill({ json: { token: "test" } });
+    else await route.fulfill({ status: 404 });
+  });
+  await page.goto("/account/resumes"); await page.getByLabel("Label").fill("My resume");
+  const file = page.getByLabel("PDF file");
+  await file.setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await page.getByRole("button", { name: "Upload resume" }).click();
+  await expect(page.getByRole("status").first()).toContainText("too large");
+  await expect(page.getByLabel("Label")).toHaveValue("My resume");
+  expect(await file.evaluate((input: HTMLInputElement) => input.files?.[0]?.name)).toBe("resume.pdf");
+});
+
+test("company form preserves entries when the security token is rate limited", async ({ page }) => {
+  let writes = 0;
+  await page.route("**/api/v1/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/v1/companies/mine") await route.fulfill({ json: [] });
+    else if (path === "/api/v1/auth/csrf") await route.fulfill({ status: 429 });
+    else { if (route.request().method() !== "GET") writes++; await route.fulfill({ status: 404 }); }
+  });
+  await page.goto("/account/companies");
+  const name = page.getByLabel("Company name"); await name.fill("Example company"); await page.getByLabel("City").fill("Mumbai");
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByRole("status").first()).toContainText("Wait a minute");
+  await expect(name).toHaveValue("Example company"); expect(writes).toBe(0);
+});
