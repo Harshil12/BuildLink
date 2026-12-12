@@ -7,11 +7,28 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: buildlink_test
+          POSTGRES_USER: buildlink
+          POSTGRES_PASSWORD: test-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U buildlink -d buildlink_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      mailpit:
+        image: axllent/mailpit:latest
+        ports: ["1025:1025", "8025:8025"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
       - run: dotnet build src/backend/BuildLink.Api/BuildLink.Api.csproj --configuration Release
+      - run: dotnet test tests/backend/BuildLink.IntegrationTests/BuildLink.IntegrationTests.csproj --configuration Release
+        env:
+          BUILDLINK_TEST_DATABASE: Host=localhost;Database=buildlink_test;Username=buildlink;Password=test-only-password
   frontend:
     runs-on: ubuntu-latest
     steps:
@@ -21,4 +38,5 @@ jobs:
       - run: npm ci --prefix src/frontend
       - run: npm run lint --prefix src/frontend
       - run: npm run typecheck --prefix src/frontend
+      - run: npm run test --prefix src/frontend
       - run: npm run build --prefix src/frontend

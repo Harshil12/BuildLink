@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
-import { Manrope, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
-
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-sans" });
-const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-serif" });
+import { siteOrigin } from "../lib/site";
 
 export const metadata: Metadata = {
   title: {
@@ -11,13 +8,13 @@ export const metadata: Metadata = {
     template: "%s | BuildLink",
   },
   description: "Connecting the people who design, engineer and build.",
-  metadataBase: new URL("https://buildlink.example"),
+  ...(siteOrigin() ? { metadataBase: new URL(siteOrigin()!) } : {}),
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={manrope.variable + " " + serif.variable}>{children}</body>
+      <body>{children}</body>
     </html>
   );
 }
