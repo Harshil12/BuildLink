@@ -159,6 +159,28 @@ public sealed class DurableUploadDatabaseTests
         await StorageCleanupService.ProcessAbandonedUploadsAsync(workerDb, storage, NullLogger.Instance, CancellationToken.None);
         Assert.False(await workerDb.StorageUploadIntents.AsNoTracking().AnyAsync(x => x.StorageKey == abandonedKey));
         Assert.Equal(2, storage.Deleted.Count(x => x == abandonedKey));
+
+        var verificationId = Guid.NewGuid();
+        var evidenceKey = "test/held-evidence/" + Guid.NewGuid().ToString("N");
+        var unrelatedKey = "test/unrelated/" + Guid.NewGuid().ToString("N");
+        uploadDb.VerificationRequests.Add(new VerificationRequest { Id = verificationId, UserId = ownerId, Type = "Professional", Status = "Rejected", RegistrationNumber = "", DecisionNote = "", CreatedAtUtc = DateTime.UtcNow, Version = Guid.NewGuid(), RetentionHeld = true });
+        uploadDb.StorageDeletions.AddRange(
+            new StorageDeletion { Id = Guid.NewGuid(), StorageKey = evidenceKey, VerificationRequestId = verificationId, CreatedAtUtc = DateTime.UnixEpoch },
+            new StorageDeletion { Id = Guid.NewGuid(), StorageKey = unrelatedKey, CreatedAtUtc = DateTime.UnixEpoch });
+        await uploadDb.SaveChangesAsync();
+        await StorageCleanupService.ProcessBatchAsync(workerDb, storage, NullLogger.Instance, CancellationToken.None);
+        Assert.DoesNotContain(evidenceKey, storage.Deleted);
+        Assert.Contains(unrelatedKey, storage.Deleted);
+        await uploadDb.VerificationRequests.Where(x => x.Id == verificationId).ExecuteUpdateAsync(set => set.SetProperty(x => x.RetentionHeld, false));
+        uploadDb.AccountRetentionHolds.Add(new AccountRetentionHold { UserId = ownerId, Version = Guid.NewGuid(), CreatedAtUtc = DateTime.UtcNow });
+        await uploadDb.SaveChangesAsync();
+        await StorageCleanupService.ProcessBatchAsync(workerDb, storage, NullLogger.Instance, CancellationToken.None);
+        Assert.DoesNotContain(evidenceKey, storage.Deleted);
+        uploadDb.AccountRetentionHolds.Remove(await uploadDb.AccountRetentionHolds.SingleAsync(x => x.UserId == ownerId));
+        await uploadDb.SaveChangesAsync();
+        await StorageCleanupService.ProcessBatchAsync(workerDb, storage, NullLogger.Instance, CancellationToken.None);
+        Assert.Contains(evidenceKey, storage.Deleted);
+        Assert.False(await workerDb.StorageDeletions.AsNoTracking().AnyAsync(x => x.StorageKey == evidenceKey));
     }
 
     private sealed class FakeStorage : IObjectStorage

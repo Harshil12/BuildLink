@@ -44,7 +44,7 @@ public sealed class VerificationEvidenceRetentionService(IServiceScopeFactory sc
             if (request is null || request.RetentionHeld || request.Status is not ("Rejected" or "Revoked") || request.DecidedAtUtc is null || request.DecidedAtUtc > cutoff) continue;
             var documents = await db.VerificationDocuments.Where(x => x.VerificationRequestId == id).ToListAsync(ct);
             if (documents.Count == 0) continue;
-            foreach (var document in documents) { db.ScheduleStorageDeletion(document.StorageKey); db.VerificationDocuments.Remove(document); }
+            foreach (var document in documents) { db.ScheduleStorageDeletion(document.StorageKey, verificationRequestId: request.Id); db.VerificationDocuments.Remove(document); }
             request.Version = Guid.NewGuid();
             db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), ActorUserId = "system:retention", Action = "verification.evidence_retention_queued",
                 ResourceType = "VerificationRequest", ResourceId = id.ToString(), Detail = $"Evidence retention period: {days} days.", CreatedAtUtc = nowUtc });

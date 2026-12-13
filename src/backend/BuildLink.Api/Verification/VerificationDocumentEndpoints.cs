@@ -58,7 +58,7 @@ public static class VerificationDocumentEndpoints
                 return Results.Conflict();
             }
             return Results.Ok(new VerificationDocumentResponse(documentId));
-        }).RequireAuthorization().RequireRateLimiting("uploads").WithMetadata(new RequestSizeLimitAttribute(6_000_000),
+        }).RequireAuthorization().Produces<VerificationDocumentResponse>().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409).ProducesProblem(503).RequireRateLimiting("uploads").WithMetadata(new RequestSizeLimitAttribute(6_000_000),
             new RequestFormLimitsAttribute { MultipartBodyLengthLimit = 6_000_000 });
 
         app.MapGet("/api/v1/verification-requests/{id:guid}/documents", async (Guid id, ClaimsPrincipal principal,
@@ -68,7 +68,7 @@ public static class VerificationDocumentEndpoints
             if (!await VerificationAccess.ForUser(db, userId).AnyAsync(x => x.Id == id, ct)) return Results.NotFound();
             return Results.Ok(await db.VerificationDocuments.AsNoTracking().Where(x => x.VerificationRequestId == id)
                 .OrderBy(x => x.CreatedAtUtc).Select(x => new VerificationDocumentResponse(x.Id)).Take(5).ToListAsync(ct));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<List<VerificationDocumentResponse>>().ProducesProblem(404);
 
         app.MapGet("/api/v1/verification-documents/{id:guid}/mine", async (Guid id, ClaimsPrincipal principal, HttpContext context,
             BuildLinkDbContext db, IObjectStorage storage, CancellationToken ct) =>
@@ -80,7 +80,7 @@ public static class VerificationDocumentEndpoints
             if (!storage.IsConfigured) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             context.Response.Headers.CacheControl = "no-store"; context.Response.Headers.XContentTypeOptions = "nosniff";
             return Results.File(await storage.GetAsync(document.StorageKey, ct), "application/octet-stream", document.ContentType == "image/png" ? "verification-document.png" : "verification-document.jpg");
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces(StatusCodes.Status200OK, contentType: "application/octet-stream").ProducesProblem(404).ProducesProblem(503);
 
         app.MapDelete("/api/v1/verification-documents/{id:guid}", async (Guid id, ClaimsPrincipal principal, HttpContext context,
             IAntiforgery antiforgery, BuildLinkDbContext db, CancellationToken ct) =>
@@ -95,10 +95,10 @@ public static class VerificationDocumentEndpoints
             if (request is null) return Results.NotFound();
             if (request.Status != "Pending" || request.RetentionHeld || await db.AccountRetentionHolds.AnyAsync(x => x.UserId == request.UserId, ct)) return Results.Conflict();
             request.Version = Guid.NewGuid();
-            db.ScheduleStorageDeletion(document.StorageKey); db.VerificationDocuments.Remove(document);
+            db.ScheduleStorageDeletion(document.StorageKey, verificationRequestId: request.Id); db.VerificationDocuments.Remove(document);
             try { await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
             return Results.NoContent();
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces(StatusCodes.Status204NoContent).ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
 
         var admin = app.MapGroup("/api/v1/admin").RequireAuthorization("PlatformAdministrator");
         admin.MapGet("/verification-requests/{id:guid}/documents", async (Guid id, BuildLinkDbContext db, CancellationToken ct) =>
@@ -131,7 +131,7 @@ public static class VerificationDocumentEndpoints
             if (request is null) return Results.NotFound();
             if (request.Version != input.Version || request.RetentionHeld || await db.AccountRetentionHolds.AnyAsync(x => x.UserId == request.UserId, ct) || request.Status is not ("Rejected" or "Revoked")) return Results.Conflict();
             request.Version = Guid.NewGuid();
-            db.ScheduleStorageDeletion(document.StorageKey); db.VerificationDocuments.Remove(document);
+            db.ScheduleStorageDeletion(document.StorageKey, verificationRequestId: request.Id); db.VerificationDocuments.Remove(document);
             db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), ActorUserId = principal.FindFirstValue(ClaimTypes.NameIdentifier)!, Action = "verification.document_removed",
                 ResourceType = "VerificationRequest", ResourceId = request.Id.ToString(), Detail = input.Reason.Trim(), CreatedAtUtc = DateTime.UtcNow });
             try { await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }

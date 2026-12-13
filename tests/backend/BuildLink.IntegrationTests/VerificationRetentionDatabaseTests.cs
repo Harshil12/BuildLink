@@ -62,7 +62,7 @@ public sealed class VerificationRetentionDatabaseTests
         await db.SaveChangesAsync(); db.ChangeTracker.Clear();
         await VerificationEvidenceRetentionService.ProcessBatchAsync(db, 90, now, CancellationToken.None);
         Assert.False(await db.VerificationDocuments.AsNoTracking().AnyAsync(x => x.VerificationRequestId == expired.Id));
-        Assert.True(await db.StorageDeletions.AsNoTracking().AnyAsync(x => x.StorageKey == keys[expired.Id]));
+        Assert.True(await db.StorageDeletions.AsNoTracking().AnyAsync(x => x.StorageKey == keys[expired.Id] && x.VerificationRequestId == expired.Id));
         Assert.True(await db.AuditLogs.AsNoTracking().AnyAsync(x => x.Action == "verification.evidence_retention_queued" && x.ResourceId == expired.Id.ToString()));
         foreach (var retained in new[] { held, recent, approved, accountHeld }) Assert.True(await db.VerificationDocuments.AsNoTracking().AnyAsync(x => x.VerificationRequestId == retained.Id));
         Assert.NotEqual(expired.Version, (await db.VerificationRequests.AsNoTracking().SingleAsync(x => x.Id == expired.Id)).Version);

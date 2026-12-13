@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { actionError } from "../lib/api-errors";
 type Document = { id: string };
 export function AdminVerificationDocuments({ requestId, removalVersion, onRemoved }: { requestId: string; removalVersion?: string; onRemoved?: () => void }) {
   const [items, setItems] = useState<Document[]>([]);
@@ -18,11 +19,11 @@ export function AdminVerificationDocuments({ requestId, removalVersion, onRemove
     setBusy(true);
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
-      if (!csrfResponse.ok) throw new Error();
+      if (!csrfResponse.ok) { setMessage(actionError(csrfResponse.status, "Unable to obtain a security token.")); return; }
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/admin/verification-documents/" + id + "/remove", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, body: JSON.stringify({ version: removalVersion, reason }) });
       if (response.status === 409) { setMessage("The request changed. Refresh reviewed requests and try again."); return; }
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to remove the document.")); return; }
       setItems(current => current.filter(item => item.id !== id)); setReason(""); setMessage("Document removal queued."); onRemoved?.();
     } catch { setMessage("Unable to remove the document."); } finally { setBusy(false); }
   }

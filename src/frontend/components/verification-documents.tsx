@@ -19,7 +19,7 @@ export function VerificationDocuments({ requestId }: { requestId: string }) {
     if (!validateUploadSize(form, "file")) return;
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
-      if (!csrfResponse.ok) throw new Error();
+      if (!csrfResponse.ok) { setMessage(actionError(csrfResponse.status, "Unable to obtain a security token.")); return; }
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/verification-requests/" + requestId + "/documents", { method: "POST",
         headers: { "X-CSRF-TOKEN": csrf.token }, body: new FormData(form) });
@@ -32,7 +32,7 @@ export function VerificationDocuments({ requestId }: { requestId: string }) {
   async function remove(id: string) {
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
-      if (!csrfResponse.ok) throw new Error();
+      if (!csrfResponse.ok) { setMessage(actionError(csrfResponse.status, "Unable to obtain a security token.")); return; }
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/verification-documents/" + id, { method: "DELETE", headers: { "X-CSRF-TOKEN": csrf.token } });
       if (!response.ok) { setMessage(actionError(response.status, "Unable to remove the document.")); return; }

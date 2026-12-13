@@ -712,6 +712,7 @@ public sealed class StorageDeletion
     public DateTime CreatedAtUtc { get; set; }
     public int Attempts { get; set; }
     public Guid? DeletionRequestId { get; set; }
+    public Guid? VerificationRequestId { get; set; }
 }
 public sealed class DeletionCleanupReceipt
 {
