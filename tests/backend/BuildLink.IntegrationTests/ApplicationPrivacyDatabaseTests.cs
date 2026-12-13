@@ -92,5 +92,17 @@ public sealed class ApplicationPrivacyDatabaseTests
         await db.ProfessionalProfiles.Where(x => x.Id == profile.Id).ExecuteUpdateAsync(set => set.SetProperty(x => x.IsSuppressed, true));
         using var suppressed = await strangerClient.GetFromJsonAsync<JsonDocument>($"/api/v1/professionals/{profile.Id}/entries/page");
         Assert.NotNull(suppressed); Assert.Equal(0, suppressed.RootElement.GetProperty("total").GetInt32());
+
+        var historyPath = $"/api/v1/applications/{application.Id}/history";
+        using var candidateHistory = await candidateClient.GetAsync(historyPath); Assert.Equal(HttpStatusCode.OK, candidateHistory.StatusCode);
+        using var recruiterHistory = await recruiterClient.GetAsync(historyPath); Assert.Equal(HttpStatusCode.OK, recruiterHistory.StatusCode);
+        using var strangerHistory = await strangerClient.GetAsync(historyPath); Assert.Equal(HttpStatusCode.NotFound, strangerHistory.StatusCode);
+        var currentVersion = await db.JobApplications.AsNoTracking().Where(x => x.Id == application.Id).Select(x => x.Version).SingleAsync();
+        var statusPath = $"/api/v1/companies/{company.Id}/jobs/{job.Id}/applications/{application.Id}/status";
+        using var strangerUpdate = await strangerClient.PostAsJsonAsync(statusPath, new { status = "Under Review", version = currentVersion }); Assert.Equal(HttpStatusCode.NotFound, strangerUpdate.StatusCode);
+        using var candidateUpdate = await candidateClient.PostAsJsonAsync(statusPath, new { status = "Under Review", version = currentVersion }); Assert.Equal(HttpStatusCode.NotFound, candidateUpdate.StatusCode);
+        using var recruiterUpdate = await recruiterClient.PostAsJsonAsync(statusPath, new { status = "Under Review", version = currentVersion }); Assert.Equal(HttpStatusCode.OK, recruiterUpdate.StatusCode);
+        using var history = await candidateClient.GetFromJsonAsync<JsonDocument>(historyPath);
+        Assert.NotNull(history); Assert.Contains(history.RootElement.EnumerateArray(), item => item.GetProperty("status").GetString() == "Under Review");
     }
 }

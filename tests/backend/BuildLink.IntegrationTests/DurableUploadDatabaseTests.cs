@@ -145,6 +145,13 @@ public sealed class DurableUploadDatabaseTests
 
         var abandonedKey = "test/abandoned/" + Guid.NewGuid().ToString("N");
         await using (await DurableUpload.BeginAsync(uploadDb, abandonedKey, ownerId, CancellationToken.None)) { }
+        uploadDb.AccountRetentionHolds.Add(new AccountRetentionHold { UserId = ownerId, Version = Guid.NewGuid(), CreatedAtUtc = DateTime.UtcNow });
+        await uploadDb.SaveChangesAsync();
+        await StorageCleanupService.ProcessAbandonedUploadsAsync(workerDb, storage, NullLogger.Instance, CancellationToken.None);
+        Assert.DoesNotContain(abandonedKey, storage.Deleted);
+        Assert.True(await workerDb.StorageUploadIntents.AsNoTracking().AnyAsync(x => x.StorageKey == abandonedKey));
+        uploadDb.AccountRetentionHolds.Remove(await uploadDb.AccountRetentionHolds.SingleAsync(x => x.UserId == ownerId));
+        await uploadDb.SaveChangesAsync();
         storage.FailingKey = abandonedKey;
         await StorageCleanupService.ProcessAbandonedUploadsAsync(workerDb, storage, NullLogger.Instance, CancellationToken.None);
         Assert.Equal(1, await workerDb.StorageUploadIntents.AsNoTracking().Where(x => x.StorageKey == abandonedKey).Select(x => x.Attempts).SingleAsync());

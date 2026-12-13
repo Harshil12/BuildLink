@@ -28,7 +28,7 @@ async function register(browser: Browser, request: APIRequestContext, email: str
   return page;
 }
 
-test("company invitation and ownership transfer use separate accounts", async ({ browser, request }) => {
+test("company transfer and recruitment use separate accounts", async ({ browser, request }) => {
   test.skip(process.env.BUILDLINK_FULL_STACK !== "1", "Requires a disposable local API, database and Mailpit.");
   const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
   const owner = await register(browser, request, `owner-${suffix}@example.invalid`);
@@ -60,6 +60,38 @@ test("company invitation and ownership transfer use separate accounts", async ({
   await member.goto("/account/companies");
   await member.getByLabel("Choose a company").selectOption({ label: company });
   await expect(member.getByText(`${memberEmail} · Owner`)).toBeVisible();
+  await member.getByLabel("Make this company public").check();
+  await member.getByRole("button", { name: "Save company" }).click();
+  await expect(member.getByRole("link", { name: "View public company" })).toBeVisible();
+  await owner.goto("/account/jobs");
+  await owner.getByRole("combobox", { name: "Company", exact: true }).selectOption({ label: company });
+  await owner.getByLabel("Title", { exact: true }).fill(`Recruitment role ${suffix}`);
+  await owner.getByLabel("City").fill("Mumbai");
+  await owner.getByLabel("Description", { exact: true }).fill("A role for the multi-account browser test.");
+  await owner.getByRole("button", { name: "Create draft" }).click();
+  await expect(owner.getByRole("status").first()).toContainText("Job saved.");
+  await owner.getByLabel("Publish this job").check();
+  await owner.getByRole("button", { name: "Save job", exact: true }).click();
+  const jobLink = owner.getByRole("link", { name: "View published job" });
+  await expect(jobLink).toBeVisible();
+  const jobHref = await jobLink.getAttribute("href");
+  const candidate = await register(browser, request, `candidate-${suffix}@example.invalid`);
+  await candidate.goto("/account/profile");
+  await candidate.getByLabel("Full name").fill(`Test candidate ${suffix}`);
+  await candidate.getByRole("combobox", { name: "Profession", exact: true }).selectOption({ index: 1 });
+  await candidate.getByLabel("Headline").fill("Multi-user test architect");
+  await candidate.getByLabel("City").fill("Mumbai");
+  await candidate.getByRole("button", { name: "Save profile" }).click();
+  await expect(candidate.getByRole("status").first()).toContainText("Profile saved.");
+  await candidate.goto(jobHref!);
+  await candidate.getByLabel("Cover letter (optional)").fill("Example candidate application.");
+  await candidate.getByRole("button", { name: "Submit application" }).click();
+  await expect(candidate.getByRole("status").filter({ hasText: "Application submitted" })).toBeVisible();
+  await owner.reload();
+  await owner.getByRole("combobox", { name: "Company", exact: true }).selectOption({ label: company });
+  await owner.getByRole("combobox", { name: "Job", exact: true }).selectOption({ label: `Recruitment role ${suffix}` });
+  await expect(owner.getByRole("heading", { name: `Test candidate ${suffix}` })).toBeVisible();
+  await candidate.context().close();
   await owner.context().close();
   await member.context().close();
 });

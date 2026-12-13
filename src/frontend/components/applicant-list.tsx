@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { StatusHistory } from "./status-history";
 import { SharedProfileEntries } from "./shared-profile-entries";
+import { actionError } from "../lib/api-errors";
 type Applicant = { id: string; status: string; coverLetter: string; fullName: string; headline: string; version: string; hasResume: boolean; publicProfileSlug: string | null; hasSharedProfile: boolean; isAnonymized: boolean };
 type Page = { items: Applicant[]; total: number; pageSize: number };
 type CandidateProfile = { fullName: string; headline: string; city: string; state: string; country: string; yearsExperience: number | null; biography: string; website: string | null; entries: { kind: string; title: string; organisation: string; description: string; startYear: number | null; endYear: number | null }[] };
@@ -27,11 +28,11 @@ export function ApplicantList({ companyId, jobId }: { companyId: string; jobId: 
   async function change(item: Applicant, status: string) {
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
-      if (!csrfResponse.ok) throw new Error();
+      if (!csrfResponse.ok) { setMessage(actionError(csrfResponse.status, "Unable to obtain a security token.")); return; }
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch(base + "/" + item.id + "/status", { method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, body: JSON.stringify({ status, version: item.version }) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to update the application status.")); return; }
       const updated = await response.json() as { status: string; version: string };
       setItems(current => current.map(existing => existing.id === item.id ? { ...existing, ...updated } : existing));
       setMessage("Status updated.");

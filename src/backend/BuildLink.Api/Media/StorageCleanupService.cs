@@ -1,6 +1,7 @@
 using BuildLink.Api.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using BuildLink.Api.Administration;
 
 namespace BuildLink.Api.Media;
 
@@ -28,10 +29,13 @@ public sealed class StorageCleanupService(IServiceScopeFactory scopes, ILogger<S
     public static async Task ProcessAbandonedUploadsAsync(BuildLinkDbContext db, IObjectStorage storage, ILogger logger, CancellationToken ct)
     {
         if (!storage.IsConfigured) return;
-        var candidates = await db.StorageUploadIntents.AsNoTracking().OrderBy(x => x.Attempts).ThenBy(x => x.CreatedAtUtc).Take(25).Select(x => new { x.Id, x.StorageKey }).ToListAsync(ct);
+        var candidates = await db.StorageUploadIntents.AsNoTracking()
+            .Where(x => x.OwnerUserId == null || !db.AccountRetentionHolds.Any(hold => hold.UserId == x.OwnerUserId))
+            .OrderBy(x => x.Attempts).ThenBy(x => x.CreatedAtUtc).Take(25).Select(x => new { x.Id, x.StorageKey }).ToListAsync(ct);
         foreach (var candidate in candidates)
         {
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await RetentionHoldLock.AcquireAsync(db, ct);
             await using var command = db.Database.GetDbConnection().CreateCommand();
             command.Transaction = transaction.GetDbTransaction();
             command.CommandText = "SELECT pg_try_advisory_xact_lock(hashtextextended(@key, 0))";
@@ -39,6 +43,7 @@ public sealed class StorageCleanupService(IServiceScopeFactory scopes, ILogger<S
             if (await command.ExecuteScalarAsync(ct) is not true) continue;
             var intent = await db.StorageUploadIntents.SingleOrDefaultAsync(x => x.Id == candidate.Id, ct);
             if (intent is null) continue;
+            if (intent.OwnerUserId is not null && await db.AccountRetentionHolds.AnyAsync(x => x.UserId == intent.OwnerUserId, ct)) continue;
             try { await storage.DeleteAsync(intent.StorageKey, ct); db.StorageUploadIntents.Remove(intent); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

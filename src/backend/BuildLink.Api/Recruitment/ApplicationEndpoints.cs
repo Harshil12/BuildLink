@@ -47,7 +47,7 @@ public static class ApplicationEndpoints
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" }) { return Results.Conflict(); }
             return Results.Ok(ToResponse(application));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<ApplicationResponse>().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
 
         app.MapGet("/api/v1/applications/mine", async (ClaimsPrincipal principal, BuildLinkDbContext db, CancellationToken ct) =>
         {
@@ -55,7 +55,7 @@ public static class ApplicationEndpoints
             return Results.Ok(await db.JobApplications.AsNoTracking().Where(x => x.UserId == userId)
                 .OrderByDescending(x => x.CreatedAtUtc)
                 .Select(x => new ApplicationResponse(x.Id, x.JobId, x.Status, x.CoverLetter, x.CreatedAtUtc, x.Version, x.ShareProfileWithEmployer)).ToListAsync(ct));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<List<ApplicationResponse>>();
 
         app.MapGet("/api/v1/applications/mine/page", async (int? page, ClaimsPrincipal principal, BuildLinkDbContext db, CancellationToken ct) =>
         {
@@ -81,7 +81,7 @@ public static class ApplicationEndpoints
             application.ShareProfileWithEmployer = false; application.Version = Guid.NewGuid();
             try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
             return Results.Ok(ToResponse(application));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<ApplicationResponse>().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
 
         app.MapGet("/api/v1/applications/{id:guid}/history", async (Guid id, ClaimsPrincipal principal, BuildLinkDbContext db, CancellationToken ct) =>
         {
@@ -92,7 +92,7 @@ public static class ApplicationEndpoints
             if (!allowed) return Results.NotFound();
             return Results.Ok(await db.ApplicationStatusHistory.AsNoTracking().Where(x => x.ApplicationId == id).OrderBy(x => x.ChangedAtUtc).ThenBy(x => x.Id)
                 .Select(x => new ApplicationHistoryResponse(x.Status, x.ChangedAtUtc)).ToListAsync(ct));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<List<ApplicationHistoryResponse>>().ProducesProblem(404);
 
         app.MapPost("/api/v1/applications/{id:guid}/withdraw", async (Guid id, VersionInput input, ClaimsPrincipal principal,
             HttpContext context, IAntiforgery antiforgery, BuildLinkDbContext db, CancellationToken ct) =>
@@ -107,7 +107,7 @@ public static class ApplicationEndpoints
                 Status = application.Status, ActorUserId = userId, ChangedAtUtc = DateTime.UtcNow });
             try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
             return Results.Ok(ToResponse(application));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<ApplicationResponse>().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
 
         app.MapGet("/api/v1/companies/{companyId:guid}/jobs/{jobId:guid}/applications", async (Guid companyId, Guid jobId,
             ClaimsPrincipal principal, BuildLinkDbContext db, CancellationToken ct) =>
