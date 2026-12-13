@@ -4,21 +4,13 @@ BuildLink is a professional discovery, portfolio, recruitment and client-enquiry
 
 ## Current scope
 
-Phase 0 and the public UI foundation (Phase 1) are implemented. The homepage is a responsive Next.js page; the .NET API currently exposes a health endpoint. Identity, persistence and business modules are planned next.
+BuildLink is in active development and is not ready for public deployment. Experimental account, professional profile, portfolio, company, job, enquiry and application workflows exist. Production email configuration, the full MVP, security review and browser testing remain incomplete. See the implementation tracker for details.
 
 ## Run locally
 
 Prerequisites: Node.js 24+, npm 11+, .NET SDK 10+, and Docker Desktop for infrastructure.
 
-```powershell
-Copy-Item .env.example .env
-docker compose up -d postgres minio mailpit
-npm install --prefix src/frontend
-npm run dev --prefix src/frontend
-dotnet run --project src/backend/BuildLink.Api/BuildLink.Api.csproj
-```
-
-The web app runs at `http://localhost:3000`; the API health check is at `http://localhost:8080/health`.
+Follow the [local development guide](docs/LOCAL_DEVELOPMENT.md) for database migration, separate terminal commands and HTTPS setup. The application is not yet configured for automatic production deployment.
 
 ## Verification
 

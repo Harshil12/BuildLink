@@ -1,9 +1,8 @@
-import type { Metadata } from "next";
-import { Manrope, Source_Serif_4 } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
-
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-sans" });
-const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-serif" });
+import { siteOrigin } from "../lib/site";
+import { MobileBottomNavigation } from "../components/mobile-bottom-navigation";
+import { FormValidationBoundary } from "../components/form-validation-boundary";
 
 export const metadata: Metadata = {
   title: {
@@ -11,13 +10,14 @@ export const metadata: Metadata = {
     template: "%s | BuildLink",
   },
   description: "Connecting the people who design, engineer and build.",
-  metadataBase: new URL("https://buildlink.example"),
+  ...(siteOrigin() ? { metadataBase: new URL(siteOrigin()!) } : {}),
 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f8f8f3" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={manrope.variable + " " + serif.variable}>{children}</body>
+      <body><FormValidationBoundary>{children}</FormValidationBoundary><MobileBottomNavigation /></body>
     </html>
   );
 }
