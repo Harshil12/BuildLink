@@ -59,6 +59,7 @@ public sealed class StorageCleanupService(IServiceScopeFactory scopes, ILogger<S
     {
         if (!storage.IsConfigured) return;
         var pending = await db.StorageDeletions.AsNoTracking()
+            .Where(x => x.OwnerUserId == null || !db.AccountRetentionHolds.Any(hold => hold.UserId == x.OwnerUserId))
             .Where(x => x.VerificationRequestId == null || !db.VerificationRequests.Any(request => request.Id == x.VerificationRequestId &&
                 (request.RetentionHeld || db.AccountRetentionHolds.Any(hold => hold.UserId == request.UserId))))
             .OrderBy(x => x.Attempts).ThenBy(x => x.CreatedAtUtc).Select(x => x.Id).Take(25).ToListAsync(ct);
@@ -68,6 +69,7 @@ public sealed class StorageCleanupService(IServiceScopeFactory scopes, ILogger<S
             await RetentionHoldLock.AcquireAsync(db, ct);
             var item = await db.StorageDeletions.SingleOrDefaultAsync(x => x.Id == id, ct);
             if (item is null) continue;
+            if (item.OwnerUserId is not null && await db.AccountRetentionHolds.AnyAsync(hold => hold.UserId == item.OwnerUserId, ct)) continue;
             if (item.VerificationRequestId is not null && await db.VerificationRequests.AnyAsync(request => request.Id == item.VerificationRequestId &&
                 (request.RetentionHeld || db.AccountRetentionHolds.Any(hold => hold.UserId == request.UserId)), ct)) continue;
             try { await storage.DeleteAsync(item.StorageKey, ct); db.StorageDeletions.Remove(item); }
@@ -84,6 +86,6 @@ public sealed class StorageCleanupService(IServiceScopeFactory scopes, ILogger<S
 
 public static class StorageCleanup
 {
-    public static void ScheduleStorageDeletion(this BuildLinkDbContext db, string key, Guid? deletionRequestId = null, Guid? verificationRequestId = null) =>
-        db.StorageDeletions.Add(new StorageDeletion { Id = Guid.NewGuid(), StorageKey = key, CreatedAtUtc = DateTime.UtcNow, DeletionRequestId = deletionRequestId, VerificationRequestId = verificationRequestId });
+    public static void ScheduleStorageDeletion(this BuildLinkDbContext db, string key, Guid? deletionRequestId = null, Guid? verificationRequestId = null, string? ownerUserId = null) =>
+        db.StorageDeletions.Add(new StorageDeletion { Id = Guid.NewGuid(), StorageKey = key, CreatedAtUtc = DateTime.UtcNow, DeletionRequestId = deletionRequestId, VerificationRequestId = verificationRequestId, OwnerUserId = ownerUserId });
 }

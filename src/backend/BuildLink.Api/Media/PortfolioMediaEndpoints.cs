@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SkiaSharp;
+using BuildLink.Api.Administration;
 
 namespace BuildLink.Api.Media;
 
@@ -106,15 +107,20 @@ public static class PortfolioMediaEndpoints
             IAntiforgery antiforgery, BuildLinkDbContext db, CancellationToken ct) =>
         {
             try { await antiforgery.ValidateRequestAsync(context); } catch (AntiforgeryValidationException) { return Results.BadRequest(); }
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await RetentionHoldLock.AcquireAsync(db, ct);
             var media = await db.PortfolioMedia.SingleOrDefaultAsync(x => x.Id == id, ct);
             if (media is null) return Results.NotFound();
             var project = await db.PortfolioProjects.AsNoTracking().SingleOrDefaultAsync(x => x.Id == media.ProjectId, ct);
             if (project is null || !await CanManage(db, principal, project, ct)) return Results.NotFound();
-            db.ScheduleStorageDeletion(media.StorageKey);
+            var ownerUserId = await db.ProfessionalProfiles.Where(x => x.Id == project.ProfessionalProfileId).Select(x => x.UserId).SingleOrDefaultAsync(ct);
+            if (ownerUserId is not null && await db.AccountRetentionHolds.AnyAsync(x => x.UserId == ownerUserId, ct)) return Results.Conflict();
+            db.ScheduleStorageDeletion(media.StorageKey, ownerUserId: ownerUserId);
             db.PortfolioMedia.Remove(media);
             await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             return Results.NoContent();
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces(StatusCodes.Status204NoContent).ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
 
         app.MapGet("/api/v1/portfolio-media/{id:guid}", async (Guid id, BuildLinkDbContext db, IObjectStorage storage, CancellationToken ct) =>
         {

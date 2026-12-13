@@ -1,5 +1,15 @@
 import { expect, test } from "@playwright/test";
 
+test("resume removal explains a retention hold", async ({ page }) => {
+  await page.route("**/api/v1/auth/csrf", route => route.fulfill({ json: { token: "test" } }));
+  await page.route("**/api/v1/account/resumes", route => route.fulfill({ json: [{ id: "resume-1", displayName: "Example resume", createdAtUtc: "2026-01-01T00:00:00Z" }] }));
+  await page.route("**/api/v1/account/resumes/resume-1", route => route.fulfill({ status: 409 }));
+  await page.goto("/account/resumes");
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("status")).toContainText("retention hold");
+  await expect(page.getByRole("link", { name: "Example resume" })).toBeVisible();
+});
+
 test("portfolio owners can reach later projects", async ({ page }) => {
   await page.route("**/api/v1/**", async route => {
     const url = new URL(route.request().url());

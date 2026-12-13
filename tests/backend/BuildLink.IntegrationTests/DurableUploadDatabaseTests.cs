@@ -17,6 +17,34 @@ namespace BuildLink.IntegrationTests;
 public sealed class DurableUploadDatabaseTests
 {
     [Fact]
+    public async Task PersonalPortfolioDeletionRespectsAccountHoldAndLinksQueuedFiles()
+    {
+        var connection = Environment.GetEnvironmentVariable("BUILDLINK_TEST_DATABASE") ?? throw new InvalidOperationException("Set an isolated database.");
+        await using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => { builder.UseEnvironment("Development"); builder.UseSetting("ConnectionStrings:BuildLink", connection); });
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BuildLinkDbContext>(); await db.Database.MigrateAsync();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+        var email = $"portfolio-hold-{Guid.NewGuid():N}@example.invalid";
+        var user = new IdentityUser { UserName = email, Email = email, EmailConfirmed = true };
+        Assert.True((await users.CreateAsync(user, "Example-password-483!")).Succeeded);
+        var category = await db.ProfessionalCategories.Select(x => x.Id).FirstAsync();
+        var profile = new ProfessionalProfile { Id = Guid.NewGuid(), UserId = user.Id, CategoryId = category, FullName = "Example", Slug = Guid.NewGuid().ToString("N"), Headline = "Architect", City = "Mumbai", State = "", Country = "", Biography = "", Version = Guid.NewGuid() };
+        var project = new PortfolioProject { Id = Guid.NewGuid(), ProfessionalProfileId = profile.Id, Title = "Example", Description = "Example", Location = "Mumbai", Category = "Architecture", Version = Guid.NewGuid() };
+        var media = new PortfolioMedia { Id = Guid.NewGuid(), ProjectId = project.Id, StorageKey = "test/portfolio/" + Guid.NewGuid().ToString("N"), ContentType = "image/png", Caption = "", CreatedAtUtc = DateTime.UtcNow };
+        db.ProfessionalProfiles.Add(profile); db.PortfolioProjects.Add(project); db.PortfolioMedia.Add(media);
+        db.AccountRetentionHolds.Add(new AccountRetentionHold { UserId = user.Id, Version = Guid.NewGuid(), CreatedAtUtc = DateTime.UtcNow }); await db.SaveChangesAsync();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        using var csrf = await client.GetFromJsonAsync<JsonDocument>("/api/v1/auth/csrf"); client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", csrf!.RootElement.GetProperty("token").GetString());
+        using var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email, password = "Example-password-483!" }); Assert.Equal(HttpStatusCode.NoContent, login.StatusCode);
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN"); using var signed = await client.GetFromJsonAsync<JsonDocument>("/api/v1/auth/csrf"); client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", signed!.RootElement.GetProperty("token").GetString());
+        using var heldMedia = await client.DeleteAsync($"/api/v1/portfolio-media/{media.Id}"); Assert.Equal(HttpStatusCode.Conflict, heldMedia.StatusCode);
+        using var heldProject = await client.DeleteAsync($"/api/v1/portfolio-projects/{project.Id}"); Assert.Equal(HttpStatusCode.Conflict, heldProject.StatusCode);
+        db.AccountRetentionHolds.Remove(await db.AccountRetentionHolds.SingleAsync(x => x.UserId == user.Id)); await db.SaveChangesAsync();
+        using var removed = await client.DeleteAsync($"/api/v1/portfolio-projects/{project.Id}"); Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        Assert.True(await db.StorageDeletions.AsNoTracking().AnyAsync(x => x.StorageKey == media.StorageKey && x.OwnerUserId == user.Id));
+    }
+
+    [Fact]
     [Trait("Requires", "Postgres")]
     public async Task ResumeUploadCommitsIntentAndCleansUpFailedObjectWrite()
     {
@@ -49,9 +77,18 @@ public sealed class DurableUploadDatabaseTests
         }
         using var goodForm = Form(); using var good = await client.PostAsync("/api/v1/account/resumes", goodForm);
         Assert.Equal(HttpStatusCode.OK, good.StatusCode);
+        using var resumeBody = JsonDocument.Parse(await good.Content.ReadAsStringAsync());
+        var resumeId = resumeBody.RootElement.GetProperty("id").GetGuid();
         var successfulKey = Assert.Single(storage.Written);
         Assert.True(await db.ResumeDocuments.AsNoTracking().AnyAsync(x => x.UserId == user.Id && x.StorageKey == successfulKey));
         Assert.False(await db.StorageUploadIntents.AsNoTracking().AnyAsync(x => x.StorageKey == successfulKey));
+        db.AccountRetentionHolds.Add(new AccountRetentionHold { UserId = user.Id, Version = Guid.NewGuid(), CreatedAtUtc = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        using var heldRemoval = await client.DeleteAsync($"/api/v1/account/resumes/{resumeId}");
+        Assert.Equal(HttpStatusCode.Conflict, heldRemoval.StatusCode);
+        Assert.True(await db.ResumeDocuments.AsNoTracking().AnyAsync(x => x.Id == resumeId));
+        db.AccountRetentionHolds.Remove(await db.AccountRetentionHolds.SingleAsync(x => x.UserId == user.Id));
+        await db.SaveChangesAsync();
         storage.FailPut = true;
         using var badForm = Form(); using var bad = await client.PostAsync("/api/v1/account/resumes", badForm);
         Assert.Equal(HttpStatusCode.InternalServerError, bad.StatusCode);
@@ -162,6 +199,7 @@ public sealed class DurableUploadDatabaseTests
 
         var verificationId = Guid.NewGuid();
         var evidenceKey = "test/held-evidence/" + Guid.NewGuid().ToString("N");
+        var personalKey = "test/held-personal/" + Guid.NewGuid().ToString("N");
         var unrelatedKey = "test/unrelated/" + Guid.NewGuid().ToString("N");
         uploadDb.VerificationRequests.Add(new VerificationRequest { Id = verificationId, UserId = ownerId, Type = "Professional", Status = "Rejected", RegistrationNumber = "", DecisionNote = "", CreatedAtUtc = DateTime.UtcNow, Version = Guid.NewGuid(), RetentionHeld = true });
         uploadDb.StorageDeletions.AddRange(
@@ -173,13 +211,16 @@ public sealed class DurableUploadDatabaseTests
         Assert.Contains(unrelatedKey, storage.Deleted);
         await uploadDb.VerificationRequests.Where(x => x.Id == verificationId).ExecuteUpdateAsync(set => set.SetProperty(x => x.RetentionHeld, false));
         uploadDb.AccountRetentionHolds.Add(new AccountRetentionHold { UserId = ownerId, Version = Guid.NewGuid(), CreatedAtUtc = DateTime.UtcNow });
+        uploadDb.StorageDeletions.Add(new StorageDeletion { Id = Guid.NewGuid(), StorageKey = personalKey, OwnerUserId = ownerId, CreatedAtUtc = DateTime.UnixEpoch });
         await uploadDb.SaveChangesAsync();
         await StorageCleanupService.ProcessBatchAsync(workerDb, storage, NullLogger.Instance, CancellationToken.None);
         Assert.DoesNotContain(evidenceKey, storage.Deleted);
+        Assert.DoesNotContain(personalKey, storage.Deleted);
         uploadDb.AccountRetentionHolds.Remove(await uploadDb.AccountRetentionHolds.SingleAsync(x => x.UserId == ownerId));
         await uploadDb.SaveChangesAsync();
         await StorageCleanupService.ProcessBatchAsync(workerDb, storage, NullLogger.Instance, CancellationToken.None);
         Assert.Contains(evidenceKey, storage.Deleted);
+        Assert.Contains(personalKey, storage.Deleted);
         Assert.False(await workerDb.StorageDeletions.AsNoTracking().AnyAsync(x => x.StorageKey == evidenceKey));
     }
 

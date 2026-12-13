@@ -1492,6 +1492,9 @@ namespace BuildLink.Api.Data.Migrations
                     b.Property<Guid?>("DeletionRequestId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("OwnerUserId")
+                        .HasColumnType("text");
+
                     b.Property<string>("StorageKey")
                         .IsRequired()
                         .HasMaxLength(200)

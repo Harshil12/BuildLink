@@ -35,7 +35,7 @@ export function ResumeManager() {
       if (!csrfResponse.ok) throw new Error();
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/account/resumes/" + id, { method: "DELETE", headers: { "X-CSRF-TOKEN": csrf.token } });
-      if (response.status === 409) { setMessage("This resume is attached to an application and cannot be removed yet."); return; }
+      if (response.status === 409) { setMessage("This resume cannot be removed while it is attached to an application or the account is under a retention hold."); return; }
       if (!response.ok) { setMessage(actionError(response.status, "Unable to remove the resume.")); return; }
       setItems(current => current.filter(item => item.id !== id)); setMessage("Resume removed.");
     } catch { setMessage("Unable to remove the resume."); }

@@ -23,7 +23,7 @@ export function PortfolioMediaEditor({ projectId }: { projectId: string }) {
     setBusy(true); setMessage("");
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
-      if (!csrfResponse.ok) throw new Error();
+      if (!csrfResponse.ok) { setMessage(actionError(csrfResponse.status, "Unable to obtain a security token.")); return; }
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/portfolio-projects/" + projectId + "/media", {
         method: "POST", headers: { "X-CSRF-TOKEN": csrf.token }, body: data });
@@ -37,7 +37,7 @@ export function PortfolioMediaEditor({ projectId }: { projectId: string }) {
   async function remove(id: string) {
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
-      if (!csrfResponse.ok) throw new Error();
+      if (!csrfResponse.ok) { setMessage(actionError(csrfResponse.status, "Unable to obtain a security token.")); return; }
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/portfolio-media/" + id, { method: "DELETE", headers: { "X-CSRF-TOKEN": csrf.token } });
       if (!response.ok) throw new Error();

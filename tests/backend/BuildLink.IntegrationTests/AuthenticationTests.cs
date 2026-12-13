@@ -63,6 +63,12 @@ public sealed class AuthenticationTests
         var transfer = paths.GetProperty("/api/v1/companies/{companyId}/ownership-transfer").GetProperty("post");
         Assert.True(transfer.GetProperty("responses").GetProperty("200").GetProperty("content").TryGetProperty("application/json", out _));
         Assert.True(transfer.GetProperty("responses").TryGetProperty("409", out _));
+        foreach (var path in new[] { "/api/v1/account/resumes/{id}", "/api/v1/portfolio-media/{id}", "/api/v1/portfolio-projects/{id}" })
+        {
+            var responses = paths.GetProperty(path).GetProperty("delete").GetProperty("responses");
+            Assert.True(responses.TryGetProperty("204", out _), path);
+            Assert.True(responses.TryGetProperty("409", out _), path);
+        }
     }
 
     [Fact]

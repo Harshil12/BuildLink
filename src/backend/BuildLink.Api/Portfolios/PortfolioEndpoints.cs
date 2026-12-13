@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using BuildLink.Api.Data;
+using BuildLink.Api.Administration;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
 using BuildLink.Api.Media;
@@ -75,14 +76,18 @@ public static class PortfolioEndpoints
             IAntiforgery antiforgery, BuildLinkDbContext db, CancellationToken ct) =>
         {
             try { await antiforgery.ValidateRequestAsync(context); } catch (AntiforgeryValidationException) { return Results.BadRequest(); }
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await RetentionHoldLock.AcquireAsync(db, ct);
             var project = await db.PortfolioProjects.SingleOrDefaultAsync(x => x.Id == id, ct);
             if (project is null || !await CanManage(db, principal, project.ProfessionalProfileId, project.CompanyId, ct)) return Results.NotFound();
+            var ownerUserId = await db.ProfessionalProfiles.Where(x => x.Id == project.ProfessionalProfileId).Select(x => x.UserId).SingleOrDefaultAsync(ct);
+            if (ownerUserId is not null && await db.AccountRetentionHolds.AnyAsync(x => x.UserId == ownerUserId, ct)) return Results.Conflict();
             var keys = await db.PortfolioMedia.Where(x => x.ProjectId == id).Select(x => x.StorageKey).ToListAsync(ct);
-            foreach (var key in keys) db.ScheduleStorageDeletion(key);
+            foreach (var key in keys) db.ScheduleStorageDeletion(key, ownerUserId: ownerUserId);
             db.PortfolioProjects.Remove(project);
-            try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
+            try { await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
             return Results.NoContent();
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces(StatusCodes.Status204NoContent).ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
 
         app.MapGet("/api/v1/portfolio-projects/{id:guid}", async (Guid id, BuildLinkDbContext db, CancellationToken ct) =>
         {

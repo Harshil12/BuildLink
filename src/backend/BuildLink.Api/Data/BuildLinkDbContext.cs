@@ -713,6 +713,7 @@ public sealed class StorageDeletion
     public int Attempts { get; set; }
     public Guid? DeletionRequestId { get; set; }
     public Guid? VerificationRequestId { get; set; }
+    public string? OwnerUserId { get; set; }
 }
 public sealed class DeletionCleanupReceipt
 {

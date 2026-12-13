@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using BuildLink.Api.Data;
 using BuildLink.Api.Media;
+using BuildLink.Api.Administration;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -61,16 +62,19 @@ public static class ResumeEndpoints
             IAntiforgery antiforgery, BuildLinkDbContext db, CancellationToken ct) =>
         {
             try { await antiforgery.ValidateRequestAsync(context); } catch (AntiforgeryValidationException) { return Results.BadRequest(); }
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await RetentionHoldLock.AcquireAsync(db, ct);
             var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
             var resume = await db.ResumeDocuments.SingleOrDefaultAsync(x => x.Id == id && x.UserId == userId, ct);
             if (resume is null) return Results.NotFound();
+            if (await db.AccountRetentionHolds.AnyAsync(x => x.UserId == userId, ct)) return Results.Conflict();
             if (await db.JobApplications.AnyAsync(x => x.ResumeDocumentId == id, ct)) return Results.Conflict();
-            db.ScheduleStorageDeletion(resume.StorageKey);
+            db.ScheduleStorageDeletion(resume.StorageKey, ownerUserId: userId);
             db.ResumeDocuments.Remove(resume);
-            try { await db.SaveChangesAsync(ct); }
+            try { await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); }
             catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23503" }) { return Results.Conflict(); }
             return Results.NoContent();
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces(StatusCodes.Status204NoContent).ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
 
         app.MapGet("/api/v1/account/resumes/{id:guid}", async (Guid id, ClaimsPrincipal principal, HttpContext context,
             BuildLinkDbContext db, IObjectStorage storage, CancellationToken ct) =>
