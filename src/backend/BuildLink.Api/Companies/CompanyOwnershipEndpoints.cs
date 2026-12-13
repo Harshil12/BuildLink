@@ -26,7 +26,7 @@ public static class CompanyOwnershipEndpoints
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" }) { return Results.Conflict(); }
             return Results.Ok(new OwnershipTransferResponse(transfer.Id, companyId, "", transfer.Version));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<OwnershipTransferResponse>().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
 
         app.MapGet("/api/v1/account/ownership-transfers", async (ClaimsPrincipal principal, BuildLinkDbContext db, CancellationToken ct) =>
         {
@@ -34,7 +34,7 @@ public static class CompanyOwnershipEndpoints
             return Results.Ok(await (from transfer in db.CompanyOwnershipTransfers.AsNoTracking() join company in db.Companies.AsNoTracking() on transfer.CompanyId equals company.Id
                 where transfer.ToUserId == userId && transfer.Status == "Pending" orderby transfer.CreatedAtUtc descending
                 select new OwnershipTransferResponse(transfer.Id, company.Id, company.Name, transfer.Version)).Take(100).ToListAsync(ct));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<List<OwnershipTransferResponse>>();
 
         app.MapGet("/api/v1/account/ownership-transfers/page", async (int? page, ClaimsPrincipal principal, BuildLinkDbContext db, CancellationToken ct) =>
         {
@@ -58,7 +58,7 @@ public static class CompanyOwnershipEndpoints
             var transfer = await db.CompanyOwnershipTransfers.AsNoTracking().Where(x => x.CompanyId == companyId && x.Status == "Pending")
                 .Select(x => new PendingOwnershipTransfer(x.Id, x.ToUserId!, x.Version)).SingleOrDefaultAsync(ct);
             return transfer is null ? Results.NoContent() : Results.Ok(transfer);
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<PendingOwnershipTransfer>().Produces(StatusCodes.Status204NoContent).ProducesProblem(404);
 
         app.MapPost("/api/v1/ownership-transfers/{id:guid}/respond", async (Guid id, OwnershipTransferDecision input,
             ClaimsPrincipal principal, HttpContext context, IAntiforgery antiforgery, BuildLinkDbContext db, CancellationToken ct) =>
@@ -90,7 +90,7 @@ public static class CompanyOwnershipEndpoints
             catch (Npgsql.PostgresException ex) when (ex.SqlState == "40001") { return Results.Conflict(); }
             catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "40001" }) { return Results.Conflict(); }
             return Results.NoContent();
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces(StatusCodes.Status204NoContent).ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
     }
 }
 public sealed record OwnershipTransferInput(string UserId);

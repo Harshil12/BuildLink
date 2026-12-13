@@ -60,6 +60,9 @@ public sealed class AuthenticationTests
             Assert.True(operation.GetProperty("responses").GetProperty("200").GetProperty("content").TryGetProperty("application/json", out _), path);
             Assert.True(operation.GetProperty("responses").TryGetProperty("409", out _), path);
         }
+        var transfer = paths.GetProperty("/api/v1/companies/{companyId}/ownership-transfer").GetProperty("post");
+        Assert.True(transfer.GetProperty("responses").GetProperty("200").GetProperty("content").TryGetProperty("application/json", out _));
+        Assert.True(transfer.GetProperty("responses").TryGetProperty("409", out _));
     }
 
     [Fact]

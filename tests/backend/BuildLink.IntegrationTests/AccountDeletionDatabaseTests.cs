@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using BuildLink.Api.Data;
 using BuildLink.Api.Media;
+using BuildLink.Api.Administration;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -160,7 +161,18 @@ public sealed class AccountDeletionDatabaseTests
         Assert.Equal(HttpStatusCode.Forbidden, deniedHold.StatusCode);
         using var noReasonHold = await adminClient.PostAsJsonAsync(holdPath, new { version = verification.Version, held = true, reason = "" });
         Assert.Equal(HttpStatusCode.BadRequest, noReasonHold.StatusCode);
-        using var placedHold = await adminClient.PostAsJsonAsync(holdPath, new { version = verification.Version, held = true, reason = "Preserve evidence" });
+        async Task<HttpResponseMessage> PostWhileRetentionLocked(string path, object input)
+        {
+            await using var lockScope = factory.Services.CreateAsyncScope();
+            var lockDb = lockScope.ServiceProvider.GetRequiredService<BuildLinkDbContext>();
+            await using var transaction = await lockDb.Database.BeginTransactionAsync();
+            await RetentionHoldLock.AcquireAsync(lockDb, CancellationToken.None);
+            var pending = adminClient.PostAsJsonAsync(path, input);
+            try { Assert.NotSame(pending, await Task.WhenAny(pending, Task.Delay(500))); }
+            finally { await transaction.CommitAsync(); }
+            return await pending;
+        }
+        using var placedHold = await PostWhileRetentionLocked(holdPath, new { version = verification.Version, held = true, reason = "Preserve evidence" });
         Assert.Equal(HttpStatusCode.OK, placedHold.StatusCode);
         using var holdBody = JsonDocument.Parse(await placedHold.Content.ReadAsStringAsync()); var holdVersion = holdBody.RootElement.GetProperty("version").GetGuid();
         using var deniedRetentionStatus = await ownerClient.GetAsync("/api/v1/admin/verification-retention"); Assert.Equal(HttpStatusCode.Forbidden, deniedRetentionStatus.StatusCode);
@@ -177,7 +189,7 @@ public sealed class AccountDeletionDatabaseTests
         {
             var path = $"/api/v1/admin/retention/{heldRecord.Kind}/{heldRecord.Id}/hold";
             using var sharedDenied = await ownerClient.PostAsJsonAsync(path, new { version = heldRecord.Version, held = true, reason = "Review" }); Assert.Equal(HttpStatusCode.Forbidden, sharedDenied.StatusCode);
-            using var hold = await adminClient.PostAsJsonAsync(path, new { version = heldRecord.Version, held = true, reason = "Preserve shared record" }); Assert.Equal(HttpStatusCode.OK, hold.StatusCode);
+            using var hold = await PostWhileRetentionLocked(path, new { version = heldRecord.Version, held = true, reason = "Preserve shared record" }); Assert.Equal(HttpStatusCode.OK, hold.StatusCode);
             using var body = JsonDocument.Parse(await hold.Content.ReadAsStringAsync()); var sharedVersion = body.RootElement.GetProperty("version").GetGuid();
             using var blockedBySharedHold = await adminClient.PostAsJsonAsync(eligiblePath, new { version = eligibleRequest.Version, confirmation = "DELETE", reason = "Test" }); Assert.Equal(HttpStatusCode.Conflict, blockedBySharedHold.StatusCode);
             using var release = await adminClient.PostAsJsonAsync(path, new { version = sharedVersion, held = false, reason = "Review completed" }); Assert.Equal(HttpStatusCode.OK, release.StatusCode);

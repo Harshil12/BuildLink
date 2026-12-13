@@ -86,6 +86,8 @@ public static class VerificationEndpoints
         {
             try { await antiforgery.ValidateRequestAsync(context); } catch (AntiforgeryValidationException) { return Results.BadRequest(); }
             if (string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Length > 1000) return Results.BadRequest();
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await RetentionHoldLock.AcquireAsync(db, ct);
             var request = await db.VerificationRequests.SingleOrDefaultAsync(x => x.Id == id, ct);
             if (request is null) return Results.NotFound();
             if (request.Version != input.Version || request.RetentionHeld == input.Held) return Results.Conflict();
@@ -93,7 +95,7 @@ public static class VerificationEndpoints
             db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), ActorUserId = principal.FindFirstValue(ClaimTypes.NameIdentifier)!,
                 Action = input.Held ? "verification.hold_placed" : "verification.hold_released", ResourceType = "VerificationRequest",
                 ResourceId = id.ToString(), Detail = input.Reason.Trim(), CreatedAtUtc = DateTime.UtcNow });
-            try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
+            try { await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
             return Results.Ok(new VerificationHoldResponse(request.Version, request.RetentionHeld));
         }).Produces<VerificationHoldResponse>().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
         admin.MapPost("/verification-requests/{id:guid}/registration-redaction", async (Guid id, VerificationRegistrationRedaction input, ClaimsPrincipal principal,

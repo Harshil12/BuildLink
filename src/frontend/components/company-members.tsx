@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { actionError } from "../lib/api-errors";
 type Member = { userId: string; email: string; role: string };
 type Invitation = { id: string; email: string; role: string; version: string };
 type Transfer = { id: string; toUserId: string; version: string };
@@ -39,11 +40,11 @@ export function CompanyMembers({ companyId }: { companyId: string }) {
   async function change(path: string, method: string, body?: object) {
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
-      if (!csrfResponse.ok) throw new Error();
+      if (!csrfResponse.ok) { setMessage(actionError(csrfResponse.status, "Unable to obtain a security token.")); return; }
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/companies/" + companyId + "/" + path, { method,
         headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, ...(body ? { body: JSON.stringify(body) } : {}) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to complete the request.")); return; }
       await load(); setMessage(path === "invitations" ? "If the account is eligible, an invitation was sent." : "Change saved.");
     } catch { setMessage("Unable to complete the request."); }
   }
@@ -56,10 +57,10 @@ export function CompanyMembers({ companyId }: { companyId: string }) {
     if (!transfer) return;
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
-      if (!csrfResponse.ok) throw new Error();
+      if (!csrfResponse.ok) { setMessage(actionError(csrfResponse.status, "Unable to obtain a security token.")); return; }
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/ownership-transfers/" + transfer.id + "/respond", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, body: JSON.stringify({ decision: "Cancel", version: transfer.version }) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to cancel the ownership offer.")); return; }
       await load(); setMessage("Ownership offer cancelled.");
     } catch { setMessage("Unable to cancel the ownership offer. Refresh and try again."); }
   }

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { actionError } from "../lib/api-errors";
 type Invitation = { id: string; companyName: string; role: string; version: string };
 type Transfer = { id: string; companyName: string; version: string };
 type Page<T> = { items: T[]; total: number; pageSize: number };
@@ -19,7 +20,8 @@ export function InvitationList() {
       .then(async ([invitations, offers]) => {
         if (!invitations.ok || !offers.ok) throw new Error();
         const invitationResult = await invitations.json() as Page<Invitation>; const transferResult = await offers.json() as Page<Transfer>;
-        setItems(invitationResult.items); setInvitationTotal(invitationResult.total); setTransfers(transferResult.items); setTransferTotal(transferResult.total); setMessage("");
+        setItems(invitationResult.items); setInvitationTotal(invitationResult.total); setTransfers(transferResult.items); setTransferTotal(transferResult.total);
+        setMessage(current => current === "Loading invitations…" ? "" : current);
       })
       .catch(() => { if (!controller.signal.aborted) setMessage("Sign in to view invitations."); });
     return () => controller.abort();
@@ -27,21 +29,21 @@ export function InvitationList() {
   async function respond(item: Invitation, decision: "Accept" | "Decline") {
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
-      if (!csrfResponse.ok) throw new Error();
+      if (!csrfResponse.ok) { setMessage(actionError(csrfResponse.status, "Unable to obtain a security token.")); return; }
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/account/invitations/" + item.id + "/respond", { method: "POST",
         headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, body: JSON.stringify({ decision, version: item.version }) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to update the invitation.")); return; }
       setItems(current => current.filter(invitation => invitation.id !== item.id)); setRevision(value => value + 1); setMessage("Invitation updated.");
     } catch { setMessage("Unable to update the invitation. Refresh and try again."); }
   }
   async function respondTransfer(item: Transfer, decision: "Accept" | "Decline") {
     try {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { cache: "no-store" });
-      if (!csrfResponse.ok) throw new Error();
+      if (!csrfResponse.ok) { setMessage(actionError(csrfResponse.status, "Unable to obtain a security token.")); return; }
       const csrf = await csrfResponse.json() as { token: string };
       const response = await fetch("/api/v1/ownership-transfers/" + item.id + "/respond", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": csrf.token }, body: JSON.stringify({ decision, version: item.version }) });
-      if (!response.ok) throw new Error();
+      if (!response.ok) { setMessage(actionError(response.status, "Unable to update the ownership offer.")); return; }
       setTransfers(current => current.filter(transfer => transfer.id !== item.id)); setRevision(value => value + 1); setMessage("Ownership offer updated.");
     } catch { setMessage("Unable to update the ownership offer. Refresh and try again."); }
   }

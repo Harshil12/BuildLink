@@ -69,6 +69,8 @@ public static class SharedRetentionEndpoints
         {
             try { await antiforgery.ValidateRequestAsync(context); } catch (AntiforgeryValidationException) { return Results.BadRequest(); }
             if (kind is not ("applications" or "enquiries" or "audit") || string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Length > 1000) return Results.BadRequest();
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await RetentionHoldLock.AcquireAsync(db, ct);
             var version = Guid.NewGuid();
             if (kind == "applications")
             {
@@ -93,7 +95,7 @@ public static class SharedRetentionEndpoints
             }
             db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), ActorUserId = principal.FindFirstValue(ClaimTypes.NameIdentifier)!,
                 Action = input.Held ? "retention.hold_placed" : "retention.hold_released", ResourceType = kind, ResourceId = id.ToString(), Detail = input.Reason.Trim(), CreatedAtUtc = DateTime.UtcNow });
-            try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
+            try { await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
             return Results.Ok(new { version, retentionHeld = input.Held });
         });
     }

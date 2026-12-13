@@ -1,0 +1,65 @@
+import { expect, test, type Browser, type Page, type APIRequestContext } from "@playwright/test";
+
+async function register(browser: Browser, request: APIRequestContext, email: string): Promise<Page> {
+  const context = await browser.newContext({ baseURL: "http://127.0.0.1:13000" });
+  const page = await context.newPage();
+  await page.goto("/register");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password").fill("Example-password-483!");
+  await page.getByRole("button", { name: "Join BuildLink" }).click();
+  await expect(page.getByRole("status")).toContainText("check your email");
+  const messages = await (await request.get("http://127.0.0.1:18025/api/v1/messages")).json() as { messages: { ID: string; To: { Address: string }[] }[] };
+  const match = messages.messages.find(message => message.To.some(recipient => recipient.Address === email));
+  expect(match).toBeDefined();
+  const delivered = await (await request.get(`http://127.0.0.1:18025/api/v1/message/${match!.ID}`)).json() as { Text: string };
+  const userId = delivered.Text.match(/^User ID: (.+)$/m)?.[1].trim();
+  const token = delivered.Text.match(/^Verification code: (.+)$/m)?.[1].trim();
+  expect(userId).toBeTruthy(); expect(token).toBeTruthy();
+  await page.goto("/verify-email");
+  await page.getByLabel("User ID").fill(userId!);
+  await page.getByLabel("Verification code").fill(token!);
+  await page.getByRole("button", { name: "Confirm your email" }).click();
+  await expect(page.getByRole("status")).toContainText("Email confirmed");
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password").fill("Example-password-483!");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+  return page;
+}
+
+test("company invitation and ownership transfer use separate accounts", async ({ browser, request }) => {
+  test.skip(process.env.BUILDLINK_FULL_STACK !== "1", "Requires a disposable local API, database and Mailpit.");
+  const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+  const owner = await register(browser, request, `owner-${suffix}@example.invalid`);
+  const memberEmail = `member-${suffix}@example.invalid`;
+  const member = await register(browser, request, memberEmail);
+  const company = `Browser company ${suffix}`;
+  await owner.goto("/account/companies");
+  await owner.getByLabel("Company name").fill(company);
+  await owner.getByLabel("City").fill("Mumbai");
+  await owner.getByRole("button", { name: "Create draft" }).click();
+  await expect(owner.getByRole("heading", { name: "Company members" })).toBeVisible();
+  await owner.getByLabel("Email", { exact: true }).fill(memberEmail);
+  await owner.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(owner.getByRole("status").filter({ hasText: "invitation was sent" })).toBeVisible();
+  await member.goto("/account/invitations");
+  const invitation = member.locator("article").filter({ has: member.getByRole("heading", { name: company }) });
+  await invitation.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect(member.getByRole("status")).toHaveText("Invitation updated.");
+  await owner.reload();
+  await owner.getByLabel("Choose a company").selectOption({ label: company });
+  await expect(owner.getByText(`${memberEmail} · Recruiter`)).toBeVisible();
+  await owner.getByRole("combobox", { name: "Member", exact: true }).selectOption({ label: memberEmail }, { timeout: 10000 });
+  await owner.getByRole("button", { name: "Offer ownership" }).click();
+  await expect(owner.getByText("Ownership offer pending", { exact: false })).toBeVisible();
+  await member.reload();
+  const offer = member.locator("article").filter({ has: member.getByRole("heading", { name: company }) });
+  await offer.getByRole("button", { name: "Accept ownership" }).click();
+  await expect(member.getByRole("status")).toHaveText("Ownership offer updated.");
+  await member.goto("/account/companies");
+  await member.getByLabel("Choose a company").selectOption({ label: company });
+  await expect(member.getByText(`${memberEmail} · Owner`)).toBeVisible();
+  await owner.context().close();
+  await member.context().close();
+});
