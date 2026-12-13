@@ -28,7 +28,8 @@ export function PortfolioEditor() {
         const companies = await companiesResponse.json() as { id: string; name: string }[];
         available.push(...companies.map(company => ({ ...company, type: "company" as const })));
         const result = await projectsResponse.json() as { items: Project[]; total: number };
-        setOwners(available); setProjects(result.items); setTotal(result.total); setReady(true); setMessage("");
+        setOwners(available); setProjects(result.items); setTotal(result.total); setReady(true);
+        setMessage(current => current === "Loading portfolio…" ? "" : current);
       }).catch(() => { if (!controller.signal.aborted) setMessage("Sign in to manage your portfolio."); });
     return () => controller.abort();
   }, [page, revision]);

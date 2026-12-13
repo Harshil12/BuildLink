@@ -30,7 +30,7 @@ public static class PortfolioMediaEndpoints
             await using var input = file.OpenReadStream();
             using var codec = SKCodec.Create(input);
             if (codec is null || codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png) ||
-                codec.FrameCount != 1 || codec.Info.Width <= 0 || codec.Info.Height <= 0 ||
+                codec.FrameCount > 1 || codec.Info.Width <= 0 || codec.Info.Height <= 0 ||
                 codec.Info.Width > 4000 || codec.Info.Height > 4000 || (long)codec.Info.Width * codec.Info.Height > 16_000_000)
                 return Results.BadRequest();
             using var bitmap = SKBitmap.Decode(codec);

@@ -8,7 +8,7 @@ export default defineConfig({
   webServer: {
     command: "npm run dev -- --hostname 127.0.0.1 --port 13000",
     url: "http://127.0.0.1:13000",
-    reuseExistingServer: false,
+    reuseExistingServer: process.env.BUILDLINK_REUSE_TEST_SERVER === "1",
     timeout: 120000,
     env: { API_ORIGIN: process.env.API_ORIGIN || "http://127.0.0.1:1" },
   },

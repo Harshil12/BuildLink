@@ -32,7 +32,7 @@ public static class VerificationEndpoints
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505" }) { return Results.Conflict(); }
             return Results.Ok(ToResponse(item));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<VerificationResponse>().ProducesProblem(400).ProducesProblem(409);
 
         app.MapGet("/api/v1/verification-requests/mine", async (ClaimsPrincipal principal, BuildLinkDbContext db, CancellationToken ct) =>
         {
@@ -41,7 +41,7 @@ public static class VerificationEndpoints
                 .OrderByDescending(x => x.CreatedAtUtc).Take(100)
                 .Select(x => new VerificationResponse(x.Id, x.CompanyId, x.Type, x.Status, x.RegistrationNumber,
                     x.DecisionNote, x.CreatedAtUtc, x.DecidedAtUtc, x.Version)).ToListAsync(ct));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<List<VerificationResponse>>();
 
         app.MapGet("/api/v1/verification-requests/mine/page", async (int? page, ClaimsPrincipal principal, BuildLinkDbContext db, CancellationToken ct) =>
         {
@@ -63,7 +63,7 @@ public static class VerificationEndpoints
             if (!await VerificationAccess.ForUser(db, userId).AnyAsync(x => x.Id == id, ct)) return Results.NotFound();
             return Results.Ok(await db.VerificationDecisionHistory.AsNoTracking().Where(x => x.VerificationRequestId == id)
                 .OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Select(x => new VerificationHistoryResponse(x.Status, x.Note, x.CreatedAtUtc)).ToListAsync(ct));
-        }).RequireAuthorization();
+        }).RequireAuthorization().Produces<List<VerificationHistoryResponse>>().ProducesProblem(404);
 
         var admin = app.MapGroup("/api/v1/admin").RequireAuthorization("PlatformAdministrator");
         admin.MapGet("/verification-retention", async (IConfiguration configuration, BuildLinkDbContext db, CancellationToken ct) =>
@@ -94,8 +94,8 @@ public static class VerificationEndpoints
                 Action = input.Held ? "verification.hold_placed" : "verification.hold_released", ResourceType = "VerificationRequest",
                 ResourceId = id.ToString(), Detail = input.Reason.Trim(), CreatedAtUtc = DateTime.UtcNow });
             try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
-            return Results.Ok(new { request.Version, request.RetentionHeld });
-        });
+            return Results.Ok(new VerificationHoldResponse(request.Version, request.RetentionHeld));
+        }).Produces<VerificationHoldResponse>().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
         admin.MapPost("/verification-requests/{id:guid}/registration-redaction", async (Guid id, VerificationRegistrationRedaction input, ClaimsPrincipal principal,
             HttpContext context, IAntiforgery antiforgery, BuildLinkDbContext db, CancellationToken ct) =>
         {
@@ -112,14 +112,14 @@ public static class VerificationEndpoints
                 Action = "verification.registration_redacted", ResourceType = "VerificationRequest", ResourceId = id.ToString(),
                 Detail = input.Reason.Trim(), CreatedAtUtc = DateTime.UtcNow });
             try { await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
-            return Results.Ok(new { item.Version });
-        });
+            return Results.Ok(new VerificationRedactionResponse(item.Version));
+        }).Produces<VerificationRedactionResponse>().ProducesProblem(400).ProducesProblem(404).ProducesProblem(409);
         admin.MapGet("/verification-requests/{id:guid}/history", async (Guid id, BuildLinkDbContext db, CancellationToken ct) =>
         {
             if (!await db.VerificationRequests.AnyAsync(x => x.Id == id, ct)) return Results.NotFound();
             return Results.Ok(await db.VerificationDecisionHistory.AsNoTracking().Where(x => x.VerificationRequestId == id)
                 .OrderBy(x => x.CreatedAtUtc).ThenBy(x => x.Id).Select(x => new AdminVerificationHistoryResponse(x.Status, x.Note, x.CreatedAtUtc, x.ActorUserId)).ToListAsync(ct));
-        });
+        }).Produces<List<AdminVerificationHistoryResponse>>().ProducesProblem(404);
         admin.MapGet("/verification-requests", async (BuildLinkDbContext db, CancellationToken ct) =>
             Results.Ok(await db.VerificationRequests.AsNoTracking().Where(x => x.Status == "Pending")
                 .OrderBy(x => x.CreatedAtUtc).Take(100)
@@ -215,6 +215,8 @@ public sealed record VerificationResponse(Guid Id, Guid? CompanyId, string Type,
 public sealed record AdminVerificationResponse(Guid Id, string? UserId, Guid? CompanyId, string Type, string Status, string RegistrationNumber, DateTime CreatedAtUtc, Guid Version, bool RetentionHeld);
 public sealed record VerificationRetentionHold(Guid Version, bool Held, string Reason);
 public sealed record VerificationRegistrationRedaction(Guid Version, string Confirmation, string Reason);
+public sealed record VerificationHoldResponse(Guid Version, bool RetentionHeld);
+public sealed record VerificationRedactionResponse(Guid Version);
 public sealed record VerificationRetentionStatus(bool Enabled, int? Days, int Held, int Eligible);
 public sealed record VerificationHistoryResponse(string Status, string Note, DateTime CreatedAtUtc);
 public sealed record AdminVerificationHistoryResponse(string Status, string Note, DateTime CreatedAtUtc, string ActorUserId);

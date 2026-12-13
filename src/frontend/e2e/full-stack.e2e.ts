@@ -42,6 +42,41 @@ test("registration, profile preference and public discovery work against the rea
   await page.goto("/professionals?q=Full%20stack%20test%20architect");
   await expect(page.getByText("Full stack test architect", { exact: false }).first()).toBeVisible();
 
+  await page.goto("/account/resumes");
+  await page.getByLabel("Label").fill("Browser test resume");
+  await page.getByLabel("PDF file").setInputFiles({ name: "test.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\nBrowser test content\n%%EOF") });
+  await page.getByRole("button", { name: "Upload resume" }).click();
+  await expect(page.getByRole("status")).toContainText("Resume uploaded.");
+  const resumeResponse = await page.request.get(await page.getByRole("link", { name: "Browser test resume" }).getAttribute("href") ?? "");
+  expect(resumeResponse.ok()).toBeTruthy();
+  expect((await resumeResponse.body()).toString()).toContain("Browser test content");
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("status")).toContainText("Resume removed.");
+
+  await page.goto("/account/portfolio");
+  await page.getByLabel("Profile or company").selectOption({ index: 1 });
+  await page.getByLabel("Project title").fill("Browser test portfolio");
+  await page.getByLabel("Category").fill("Architecture");
+  await page.getByLabel("Location").fill("Mumbai");
+  await page.getByLabel("Description").fill("An example project for a browser test.");
+  await page.getByLabel("I have permission to publish this project content.").check();
+  await page.getByRole("button", { name: "Create draft" }).click();
+  await expect(page.getByRole("status").first()).toContainText("Project saved.");
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 2; canvas.height = 2;
+    canvas.getContext("2d")!.fillRect(0, 0, 2, 2);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await page.getByLabel("Image", { exact: true }).setInputFiles({ name: "test.png", mimeType: "image/png", buffer: Buffer.from(image, "base64") });
+  await page.getByLabel("Caption").fill("Example project image");
+  await page.getByRole("button", { name: "Upload image" }).click();
+  await expect(page.getByText("Example project image", { exact: true })).toBeVisible();
+  await page.getByLabel("I have permission to publish this project content.").check();
+  await page.getByLabel("Publish this project", { exact: true }).check();
+  await page.getByRole("button", { name: "Save project" }).click();
+  await page.getByRole("link", { name: "View public project" }).click();
+  await expect(page.getByRole("heading", { name: "Browser test portfolio" })).toBeVisible();
+
   const companyName = `Example studio ${Date.now()}`;
   await page.goto("/account/companies");
   await page.getByLabel("Company name").fill(companyName); await page.getByLabel("City").fill("Mumbai");

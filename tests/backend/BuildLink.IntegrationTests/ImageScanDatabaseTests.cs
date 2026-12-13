@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using SkiaSharp;
 
 namespace BuildLink.IntegrationTests;
 
@@ -65,5 +66,17 @@ public sealed class ImageScanDatabaseTests
         }
         Assert.Equal(0, storage.Writes);
         Assert.False(await db.StorageUploadIntents.AsNoTracking().AnyAsync(x => x.OwnerUserId == user.Id));
+
+        scanner.Result = ScanResult.Clean;
+        using var bitmap = new SKBitmap(2, 2);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var encoded = image.Encode(SKEncodedImageFormat.Png, 100);
+        foreach (var path in paths)
+        {
+            using var form = new MultipartFormDataContent(); form.Add(new ByteArrayContent(encoded.ToArray()), "file", "image.png");
+            using var response = await client.PostAsync(path, form);
+            Assert.Equal(path.Contains("/brand-images/", StringComparison.Ordinal) ? HttpStatusCode.NoContent : HttpStatusCode.OK, response.StatusCode);
+        }
+        Assert.Equal(3, storage.Writes);
     }
 }

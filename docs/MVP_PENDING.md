@@ -1,6 +1,6 @@
 # BuildLink MVP — pending work
 
-Snapshot: 2026-12-12. This is a working list, not a release-readiness claim. Existing workflows have not all been exercised end to end; the list combines known missing implementation and the validation still required. The Windows loopback fallback now runs against a separate migrated `buildlink_local` PostgreSQL database; Docker and the original development database have not been repaired.
+Snapshot: 2026-12-13. This is a working list, not a release-readiness claim. Existing workflows have not all been exercised end to end; the list combines known missing implementation and the validation still required. The Windows loopback fallback now runs against a separate migrated `buildlink_local` PostgreSQL database; Docker and the original development database have not been repaired.
 
 ## Pending features
 
@@ -16,7 +16,7 @@ Snapshot: 2026-12-12. This is a working list, not a release-readiness claim. Exi
 3. Validate production storage, encryption, version deletion, replicas, backups, recovery and scanner signature updates; validate a real email provider.
 4. Review and approve legal documents and retention decisions before enabling deletion or retention workers.
 5. Complete deployment, HTTPS, secrets, monitoring, backup and recovery configuration.
-6. Exercise remaining full-stack workflows and validate real deployment TLS/proxy configuration; complete security, accessibility, responsive design, performance and SEO checks. A registration-to-profile/discovery journey passed on desktop and a mobile viewport with an isolated database and local test proxy. GitHub Actions is blocked by an account billing lock.
+6. Exercise remaining full-stack workflows and validate real deployment TLS/proxy configuration; complete security, accessibility, responsive design, performance and SEO checks. A single-account registration-to-profile, resume, portfolio, company, job, application and enquiry journey passed on desktop and a mobile viewport with the local development database, local file store and test proxy. Multi-account role boundaries, real-device and other workflows remain unverified. GitHub Actions was blocked by an account billing lock in the last recorded run.
 
 ## Current priority
 

@@ -54,6 +54,12 @@ public sealed class AuthenticationTests
         Assert.True(admin.GetProperty("responses").TryGetProperty("403", out _));
         foreach (var path in new[] { "/api/v1/jobs", "/api/v1/companies", "/api/v1/portfolio-projects/page", "/api/v1/enquiries/{box}/page" })
             Assert.True(paths.GetProperty(path).GetProperty("get").GetProperty("responses").GetProperty("200").GetProperty("content").TryGetProperty("application/json", out _), path);
+        foreach (var path in new[] { "/api/v1/verification-requests", "/api/v1/admin/verification-requests/{id}/retention-hold", "/api/v1/admin/verification-requests/{id}/registration-redaction" })
+        {
+            var operation = paths.GetProperty(path).GetProperty("post");
+            Assert.True(operation.GetProperty("responses").GetProperty("200").GetProperty("content").TryGetProperty("application/json", out _), path);
+            Assert.True(operation.GetProperty("responses").TryGetProperty("409", out _), path);
+        }
     }
 
     [Fact]

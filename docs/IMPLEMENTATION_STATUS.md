@@ -1,8 +1,10 @@
 # Implementation status
 
-Last updated: 2026-12-12
+Last updated: 2026-12-13
 
 For the current prioritized list of remaining implementation and release work, see [MVP_PENDING.md](MVP_PENDING.md). A user-facing feature inventory is in [FEATURES_IMPLEMENTED.md](FEATURES_IMPLEMENTED.md).
+
+**Browser, image and API follow-up (2026-12-13):** Corrected static image handling: Skia reports zero animation frames for ordinary PNGs, so the three image endpoints now reject images with more than one frame rather than requiring a count of exactly one. Preserved portfolio save feedback after refreshing the project list. Expanded verification API response schemas and corrected outdated scanner deployment guidance. The full browser journey passed against the local development database and unscanned local file store in desktop and 390px mobile emulation: registration, profile publication, resume upload/download/removal, portfolio image upload and publication, company and job publication, application and enquiry. Initial runs exposed the image defect and a test selector issue, both corrected. Four focused backend tests passed against isolated PostgreSQL, covering clean, infected and unavailable scanner responses on all three image routes and OpenAPI output. Frontend lint and typecheck passed. The browser run created disposable example accounts and records in `buildlink_local`; it used one account for all roles and did not validate real scanners, physical devices or production services. Further journeys, contracts, accessibility and production launch work remain pending.
 
 **Additional error handling (2026-12-12):** Added status-aware feedback to applications, profile details, company locations and upload forms, including file-size rejections. Added a retry message for rate-limited security-token requests in the main account and creation forms, preserving entered values. Frontend lint, typecheck, build and seven unit tests passed; mocked Edge checks reported passing for upload rejection and token throttling before runner shutdown was interrupted. The extended real-stack desktop journey reported passing after waiting for the authentication rate-limit window. Other forms, multi-user workflows and real-device checks remain pending.
 

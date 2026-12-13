@@ -48,7 +48,7 @@ The web app runs on `http://localhost:3000`; the API health endpoint is `http://
 
 Mailpit is available on port 8025; the local S3-compatible Silo console is on 9001. Compose uses Silo because the previously configured MinIO community images are no longer available; see ADR-002. The bucket is private and intended only for local development.
 
-Set `SITE_URL` in `.env` to the browser-visible origin if testing canonical URLs and sitemaps. The Compose API reads optional `MalwareScanner__Host` and `MalwareScanner__Port`; the scanner must be reachable from inside the API container. No scanner service is included in Compose. If none is configured, Development accepts unscanned resumes; see the deployment guide before enabling real uploads.
+Set `SITE_URL` in `.env` to the browser-visible origin if testing canonical URLs and sitemaps. The Compose API reads optional `MalwareScanner__Host` and `MalwareScanner__Port`; the scanner must be reachable from inside the API container. No scanner service is included in Compose. If none is configured, Development accepts unscanned resumes and images; see the deployment guide before enabling real uploads.
 
 The development registration endpoint requires `DevelopmentMail__Host=localhost` and a running Mailpit SMTP service. It sends a user ID and verification code which can be entered at `/verify-email`. The API and browser must use HTTPS for secure cookies. Set `API_ORIGIN` for the frontend proxy to the API origin.
 
