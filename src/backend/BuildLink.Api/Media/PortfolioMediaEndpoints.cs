@@ -12,7 +12,7 @@ public static class PortfolioMediaEndpoints
     public static void MapPortfolioMediaEndpoints(this WebApplication app)
     {
         app.MapPost("/api/v1/portfolio-projects/{id:guid}/media", async (Guid id, ClaimsPrincipal principal,
-            HttpContext context, IAntiforgery antiforgery, BuildLinkDbContext db, IObjectStorage storage, CancellationToken ct) =>
+            HttpContext context, IAntiforgery antiforgery, BuildLinkDbContext db, IObjectStorage storage, IFileScanner scanner, IWebHostEnvironment environment, CancellationToken ct) =>
         {
             try { await antiforgery.ValidateRequestAsync(context); } catch (AntiforgeryValidationException) { return Results.BadRequest(); }
             if (!storage.IsConfigured) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
@@ -23,6 +23,9 @@ public static class PortfolioMediaEndpoints
             var file = form.Files.GetFile("file");
             var caption = form["caption"].ToString().Trim();
             if (file is null || file.Length is <= 0 or > 5_000_000 || caption.Length > 300) return Results.BadRequest();
+            var scan = await ImageUploadScanner.ScanAsync(file, scanner, environment, ct);
+            if (scan == ScanResult.Infected) return Results.BadRequest();
+            if (scan != ScanResult.Clean) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             if (await db.PortfolioMedia.CountAsync(x => x.ProjectId == id, ct) >= 20) return Results.Conflict();
             await using var input = file.OpenReadStream();
             using var codec = SKCodec.Create(input);

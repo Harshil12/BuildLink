@@ -14,7 +14,7 @@ public static class VerificationDocumentEndpoints
     public static void MapVerificationDocumentEndpoints(this WebApplication app)
     {
         app.MapPost("/api/v1/verification-requests/{id:guid}/documents", async (Guid id, ClaimsPrincipal principal, HttpContext context,
-            IAntiforgery antiforgery, BuildLinkDbContext db, IObjectStorage storage, CancellationToken ct) =>
+            IAntiforgery antiforgery, BuildLinkDbContext db, IObjectStorage storage, IFileScanner scanner, IWebHostEnvironment environment, CancellationToken ct) =>
         {
             try { await antiforgery.ValidateRequestAsync(context); } catch (AntiforgeryValidationException) { return Results.BadRequest(); }
             var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -26,6 +26,9 @@ public static class VerificationDocumentEndpoints
             var form = await context.Request.ReadFormAsync(ct);
             var file = form.Files.GetFile("file");
             if (file is null || file.Length is <= 0 or > 5_000_000) return Results.BadRequest();
+            var scan = await ImageUploadScanner.ScanAsync(file, scanner, environment, ct);
+            if (scan == ScanResult.Infected) return Results.BadRequest();
+            if (scan != ScanResult.Clean) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             if (await db.VerificationDocuments.CountAsync(x => x.VerificationRequestId == id, ct) >= 5) return Results.Conflict();
             await using var input = file.OpenReadStream();
             using var codec = SKCodec.Create(input);

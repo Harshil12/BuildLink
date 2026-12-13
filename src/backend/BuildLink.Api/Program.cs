@@ -97,7 +97,12 @@ builder.Services.AddOpenApi(options =>
     });
 });
 var healthChecks = builder.Services.AddHealthChecks();
-builder.Services.AddScoped<IObjectStorage, S3ObjectStorage>();
+if (builder.Configuration["ObjectStorage:Provider"] == "LocalDevelopment")
+{
+    if (!builder.Environment.IsDevelopment()) throw new InvalidOperationException("Local object storage is only available in Development.");
+    builder.Services.AddScoped<IObjectStorage, LocalDevelopmentObjectStorage>();
+}
+else builder.Services.AddScoped<IObjectStorage, S3ObjectStorage>();
 builder.Services.AddSingleton<IFileScanner, ClamAvFileScanner>();
 var connectionString = builder.Configuration.GetConnectionString("BuildLink");
 if (string.IsNullOrWhiteSpace(connectionString) && !builder.Environment.IsDevelopment())
@@ -153,6 +158,12 @@ if (!string.IsNullOrWhiteSpace(connectionString))
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
                 }));
+        // Token retrieval has its own bounded budget so normal editing does not
+        // consume the stricter budget for login and account recovery attempts.
+        options.AddPolicy("antiforgery-token", context =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
         options.AddPolicy("enquiries", context =>
             RateLimitPartition.GetFixedWindowLimiter(
                 context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -367,7 +378,7 @@ if (!string.IsNullOrWhiteSpace(connectionString))
     {
         context.Response.Headers.CacheControl = "no-store";
         return Results.Ok(new { token = antiforgery.GetAndStoreTokens(context).RequestToken });
-    }).RequireRateLimiting("authentication");
+    }).RequireRateLimiting("antiforgery-token");
 
     app.MapGet("/api/v1/auth/me", async (ClaimsPrincipal principal, UserManager<IdentityUser> userManager) =>
     {

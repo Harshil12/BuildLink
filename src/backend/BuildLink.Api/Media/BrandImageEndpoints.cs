@@ -21,7 +21,7 @@ public static class BrandImageEndpoints
                 .Select(x => x.Kind).ToListAsync(ct));
         }).AllowAnonymous();
         app.MapPost("/api/v1/brand-images/{ownerType}/{ownerId:guid}/{kind}", async (string ownerType, Guid ownerId, string kind,
-            ClaimsPrincipal principal, HttpContext context, IAntiforgery antiforgery, BuildLinkDbContext db, IObjectStorage storage, CancellationToken ct) =>
+            ClaimsPrincipal principal, HttpContext context, IAntiforgery antiforgery, BuildLinkDbContext db, IObjectStorage storage, IFileScanner scanner, IWebHostEnvironment environment, CancellationToken ct) =>
         {
             try { await antiforgery.ValidateRequestAsync(context); } catch (AntiforgeryValidationException) { return Results.BadRequest(); }
             if (!Valid(ownerType, kind) || !await CanManage(db, principal, ownerType, ownerId, ct)) return Results.NotFound();
@@ -30,6 +30,9 @@ public static class BrandImageEndpoints
             var form = await context.Request.ReadFormAsync(ct);
             var file = form.Files.GetFile("file");
             if (file is null || file.Length is <= 0 or > 5_000_000) return Results.BadRequest();
+            var scan = await ImageUploadScanner.ScanAsync(file, scanner, environment, ct);
+            if (scan == ScanResult.Infected) return Results.BadRequest();
+            if (scan != ScanResult.Clean) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             await using var input = file.OpenReadStream();
             using var codec = SKCodec.Create(input);
             if (codec is null || codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png) || codec.FrameCount != 1 ||

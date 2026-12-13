@@ -63,12 +63,7 @@ test("registration, profile preference and public discovery work against the rea
     page.waitForResponse(response => response.url().includes("/api/v1/auth/csrf")),
     page.getByRole("button", { name: "Save job", exact: true }).click(),
   ]);
-  if (securityToken.status() === 429) {
-    await expect(page.getByRole("status").first()).toContainText("Too many requests");
-    // The isolated authentication limiter has a one-minute fixed window.
-    await page.waitForTimeout(61_000);
-    await page.getByRole("button", { name: "Save job", exact: true }).click();
-  }
+  expect(securityToken.status()).toBe(200);
   await expect(page.getByRole("link", { name: "View published job" })).toBeVisible();
   await page.getByRole("link", { name: "View published job" }).click();
   await page.getByLabel("Cover letter (optional)").fill("Example application for the isolated browser test.");

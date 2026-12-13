@@ -3,6 +3,7 @@ using BuildLink.Api.Data;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.EntityFrameworkCore;
 using BuildLink.Api.Notifications;
+using BuildLink.Api.Administration;
 
 namespace BuildLink.Api.Verification;
 
@@ -94,6 +95,24 @@ public static class VerificationEndpoints
                 ResourceId = id.ToString(), Detail = input.Reason.Trim(), CreatedAtUtc = DateTime.UtcNow });
             try { await db.SaveChangesAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
             return Results.Ok(new { request.Version, request.RetentionHeld });
+        });
+        admin.MapPost("/verification-requests/{id:guid}/registration-redaction", async (Guid id, VerificationRegistrationRedaction input, ClaimsPrincipal principal,
+            HttpContext context, IAntiforgery antiforgery, BuildLinkDbContext db, CancellationToken ct) =>
+        {
+            try { await antiforgery.ValidateRequestAsync(context); } catch (AntiforgeryValidationException) { return Results.BadRequest(); }
+            if (input.Confirmation != "REDACT" || string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Length > 1000) return Results.BadRequest();
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            await RetentionHoldLock.AcquireAsync(db, ct);
+            var item = await db.VerificationRequests.SingleOrDefaultAsync(x => x.Id == id, ct);
+            if (item is null) return Results.NotFound();
+            if (item.Version != input.Version || item.Status is not ("Rejected" or "Revoked") || item.RetentionHeld ||
+                string.IsNullOrEmpty(item.RegistrationNumber) || await db.AccountRetentionHolds.AnyAsync(x => x.UserId == item.UserId, ct)) return Results.Conflict();
+            item.RegistrationNumber = ""; item.Version = Guid.NewGuid();
+            db.AuditLogs.Add(new AuditLog { Id = Guid.NewGuid(), ActorUserId = principal.FindFirstValue(ClaimTypes.NameIdentifier)!,
+                Action = "verification.registration_redacted", ResourceType = "VerificationRequest", ResourceId = id.ToString(),
+                Detail = input.Reason.Trim(), CreatedAtUtc = DateTime.UtcNow });
+            try { await db.SaveChangesAsync(ct); await transaction.CommitAsync(ct); } catch (DbUpdateConcurrencyException) { return Results.Conflict(); }
+            return Results.Ok(new { item.Version });
         });
         admin.MapGet("/verification-requests/{id:guid}/history", async (Guid id, BuildLinkDbContext db, CancellationToken ct) =>
         {
@@ -195,6 +214,7 @@ public sealed record VerificationRevocation(string Note, Guid Version);
 public sealed record VerificationResponse(Guid Id, Guid? CompanyId, string Type, string Status, string RegistrationNumber, string DecisionNote, DateTime CreatedAtUtc, DateTime? DecidedAtUtc, Guid Version);
 public sealed record AdminVerificationResponse(Guid Id, string? UserId, Guid? CompanyId, string Type, string Status, string RegistrationNumber, DateTime CreatedAtUtc, Guid Version, bool RetentionHeld);
 public sealed record VerificationRetentionHold(Guid Version, bool Held, string Reason);
+public sealed record VerificationRegistrationRedaction(Guid Version, string Confirmation, string Reason);
 public sealed record VerificationRetentionStatus(bool Enabled, int? Days, int Held, int Eligible);
 public sealed record VerificationHistoryResponse(string Status, string Note, DateTime CreatedAtUtc);
 public sealed record AdminVerificationHistoryResponse(string Status, string Note, DateTime CreatedAtUtc, string ActorUserId);

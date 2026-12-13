@@ -1,5 +1,23 @@
 # Local development
 
+## Windows loopback fallback without Docker
+
+For a local development machine with PostgreSQL, Node.js, the .NET SDK, frontend dependencies and a Mailpit executable already installed, a separate local database can be used when Docker is unavailable. This is a development-only path; the loopback proxy marks local HTTP requests as secure for cookie testing and does not provide network transport encryption. Do not expose it to other machines or use real personal data.
+
+Create a separate database and apply migrations using your local PostgreSQL settings. For the existing BuildLink local PostgreSQL instance, the database is `buildlink_local` on `127.0.0.1:55432`; it is separate from test databases. Build the backend and start services from the workspace root:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT='Development'
+$env:ConnectionStrings__BuildLink='Host=127.0.0.1;Port=55432;Database=buildlink_local;Username=buildlink'
+dotnet ef database update --project src/backend/BuildLink.Api/BuildLink.Api.csproj
+dotnet build BuildLink.sln
+./scripts/start-local.ps1
+```
+
+Open `http://127.0.0.1:13000`; local confirmation messages are in Mailpit at `http://127.0.0.1:18025`. The script stores process IDs, logs and uploaded files in `.data/local-app` and refuses to start when its ports are in use. Supply `-DatabaseConnection`, `-MailpitPath` or `-WebPort` if your setup differs. PostgreSQL must already be running. Uploaded files are stored unencrypted on the local filesystem and are not scanned unless a scanner is configured; use disposable test data only. This local store is unavailable outside Development and is not a deployment recipe.
+
+## Docker development
+
 1. Copy `.env.example` to `.env` and set local passwords. Start infrastructure with `docker compose up -d postgres minio mailpit`.
 2. Install the .NET EF tool if needed: `dotnet tool install --global dotnet-ef --version 10.0.15`.
 3. In PowerShell, set a host connection string using your local PostgreSQL password, then run migrations:

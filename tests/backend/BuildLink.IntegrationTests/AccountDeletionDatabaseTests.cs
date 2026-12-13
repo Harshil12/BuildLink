@@ -50,7 +50,7 @@ public sealed class AccountDeletionDatabaseTests
         db.AccountDeletionRequests.AddRange(eligibleRequest, ownerRequest, reporterRequest, companyVerifierRequest);
         var companyVerification = new VerificationRequest { Id = Guid.NewGuid(), UserId = companyVerifier.Id, CompanyId = company.Id, Type = "Company", Status = "Pending", RegistrationNumber = "", DecisionNote = "", CreatedAtUtc = DateTime.UtcNow, Version = Guid.NewGuid() };
         db.VerificationRequests.Add(companyVerification);
-        var rejectedVerification = new VerificationRequest { Id = Guid.NewGuid(), UserId = sender.Id, Type = "Professional", Status = "Rejected", RegistrationNumber = "", DecisionNote = "", CreatedAtUtc = DateTime.UtcNow, Version = Guid.NewGuid() };
+        var rejectedVerification = new VerificationRequest { Id = Guid.NewGuid(), UserId = sender.Id, Type = "Professional", Status = "Rejected", RegistrationNumber = "EXAMPLE-123", DecisionNote = "", CreatedAtUtc = DateTime.UtcNow, Version = Guid.NewGuid() };
         var rejectedDocument = new VerificationDocument { Id = Guid.NewGuid(), VerificationRequestId = rejectedVerification.Id, StorageKey = unique + "/rejected-evidence", ContentType = "image/jpeg", CreatedAtUtc = DateTime.UtcNow };
         db.VerificationRequests.Add(rejectedVerification); db.VerificationDocuments.Add(rejectedDocument);
         db.VerificationDocuments.Add(new VerificationDocument { Id = Guid.NewGuid(), VerificationRequestId = companyVerification.Id, StorageKey = unique + "/company-evidence", ContentType = "image/jpeg", CreatedAtUtc = DateTime.UtcNow });
@@ -103,6 +103,19 @@ public sealed class AccountDeletionDatabaseTests
         using var noReasonRemoval = await adminClient.PostAsJsonAsync(removeEvidence, new { version = rejectedVerification.Version, reason = "" }); Assert.Equal(HttpStatusCode.BadRequest, noReasonRemoval.StatusCode);
         using var pendingEvidenceRemoval = await adminClient.PostAsJsonAsync($"/api/v1/admin/verification-documents/{db.VerificationDocuments.Local.First(x => x.VerificationRequestId == companyVerification.Id).Id}/remove", new { version = companyVerification.Version, reason = "Retention" }); Assert.Equal(HttpStatusCode.Conflict, pendingEvidenceRemoval.StatusCode);
         using var evidenceRemoval = await adminClient.PostAsJsonAsync(removeEvidence, new { version = rejectedVerification.Version, reason = "Retention" }); Assert.Equal(HttpStatusCode.OK, evidenceRemoval.StatusCode);
+        using var evidenceBody = JsonDocument.Parse(await evidenceRemoval.Content.ReadAsStringAsync()); var redactionVersion = evidenceBody.RootElement.GetProperty("version").GetGuid();
+        var redactPath = $"/api/v1/admin/verification-requests/{rejectedVerification.Id}/registration-redaction";
+        using var deniedRedaction = await ownerClient.PostAsJsonAsync(redactPath, new { version = redactionVersion, confirmation = "REDACT", reason = "Review" }); Assert.Equal(HttpStatusCode.Forbidden, deniedRedaction.StatusCode);
+        using var badRedaction = await adminClient.PostAsJsonAsync(redactPath, new { version = redactionVersion, confirmation = "REDACT", reason = "" }); Assert.Equal(HttpStatusCode.BadRequest, badRedaction.StatusCode);
+        using var staleRedaction = await adminClient.PostAsJsonAsync(redactPath, new { version = Guid.NewGuid(), confirmation = "REDACT", reason = "Review" }); Assert.Equal(HttpStatusCode.Conflict, staleRedaction.StatusCode);
+        using var holdBeforeRedaction = await adminClient.PostAsJsonAsync($"/api/v1/admin/verification-requests/{rejectedVerification.Id}/retention-hold", new { version = redactionVersion, held = true, reason = "Preserve" }); Assert.Equal(HttpStatusCode.OK, holdBeforeRedaction.StatusCode);
+        using var heldBody = JsonDocument.Parse(await holdBeforeRedaction.Content.ReadAsStringAsync()); var heldRedactionVersion = heldBody.RootElement.GetProperty("version").GetGuid();
+        using var heldRedaction = await adminClient.PostAsJsonAsync(redactPath, new { version = heldRedactionVersion, confirmation = "REDACT", reason = "Review" }); Assert.Equal(HttpStatusCode.Conflict, heldRedaction.StatusCode);
+        using var releaseBeforeRedaction = await adminClient.PostAsJsonAsync($"/api/v1/admin/verification-requests/{rejectedVerification.Id}/retention-hold", new { version = heldRedactionVersion, held = false, reason = "Review complete" }); Assert.Equal(HttpStatusCode.OK, releaseBeforeRedaction.StatusCode);
+        using var releasedBody = JsonDocument.Parse(await releaseBeforeRedaction.Content.ReadAsStringAsync()); redactionVersion = releasedBody.RootElement.GetProperty("version").GetGuid();
+        using var redaction = await adminClient.PostAsJsonAsync(redactPath, new { version = redactionVersion, confirmation = "REDACT", reason = "Retention review" }); Assert.Equal(HttpStatusCode.OK, redaction.StatusCode);
+        Assert.Equal("", (await db.VerificationRequests.AsNoTracking().SingleAsync(x => x.Id == rejectedVerification.Id)).RegistrationNumber);
+        Assert.True(await db.AuditLogs.AsNoTracking().AnyAsync(x => x.Action == "verification.registration_redacted" && x.ResourceId == rejectedVerification.Id.ToString() && x.Detail == "Retention review"));
         Assert.False(await db.VerificationDocuments.AsNoTracking().AnyAsync(x => x.Id == rejectedDocument.Id));
         Assert.True(await db.StorageDeletions.AsNoTracking().AnyAsync(x => x.StorageKey == rejectedDocument.StorageKey));
         Assert.True(await db.AuditLogs.AsNoTracking().AnyAsync(x => x.Action == "verification.document_removed" && x.ResourceId == rejectedVerification.Id.ToString() && x.Detail == "Retention"));

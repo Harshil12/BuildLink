@@ -5,6 +5,7 @@ test("administrators can navigate verification and deletion queues", async ({ pa
   let sharedHold = false;
   let accountHold = false;
   let taxonomyWrites = 0;
+  let registrationRedacted = false;
   await page.route("**/api/v1/auth/csrf", route => route.fulfill({ json: { token: "test" } }));
   await page.route("**/api/v1/admin/**", async route => {
     const url = new URL(route.request().url());
@@ -38,6 +39,10 @@ test("administrators can navigate verification and deletion queues", async ({ pa
     } else if (path.endsWith("/deletion-requests/page")) {
       const number = Number(url.searchParams.get("page"));
       await route.fulfill({ json: { items: [{ id: `deletion-${number}`, userId: `deletion-user-${number}`, status: "Pending", version: "v" }], page: number, pageSize: 25, total: 26 } });
+    } else if (path.endsWith("/verification-requests/history/page")) {
+      await route.fulfill({ json: { items: [{ id: "reviewed-id", userId: "reviewed-user", type: "Professional", status: "Rejected", registrationNumber: registrationRedacted ? "" : "EXAMPLE-123", version: "v1", retentionHeld: false }], page: 1, pageSize: 25, total: 1 } });
+    } else if (path.endsWith("/registration-redaction")) {
+      registrationRedacted = true; await route.fulfill({ json: { version: "v2" } });
     } else if (path.endsWith("/reports/page") || path.endsWith("/history/page") || path.endsWith("/moderation") || path.endsWith("/users") || path.endsWith("/audit-logs")) {
       await route.fulfill({ json: { items: [], page: 1, pageSize: 25, total: 0 } });
     } else if (path.endsWith("/verification-retention")) {
@@ -59,6 +64,13 @@ test("administrators can navigate verification and deletion queues", async ({ pa
     }
   });
   await page.goto("/admin");
+  const history = page.getByRole("heading", { name: "Verification review history" }).locator("..");
+  const reviewed = history.locator("article").filter({ hasText: "EXAMPLE-123" });
+  await reviewed.locator("summary").filter({ hasText: "Remove registration number" }).click();
+  await reviewed.getByLabel("Reason", { exact: true }).fill("Retention review");
+  await reviewed.getByLabel("Type REDACT to confirm").fill("REDACT");
+  await reviewed.getByRole("button", { name: "Remove registration number" }).click();
+  await expect(history.getByText("Registration number removed from this request.")).toBeVisible();
   const taxonomyForm = page.locator("form").filter({ has: page.getByRole("button", { name: "Add", exact: true }) });
   await taxonomyForm.getByLabel("Name", { exact: true }).fill("   ");
   await taxonomyForm.getByRole("button", { name: "Add", exact: true }).click();

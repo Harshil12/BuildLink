@@ -9,6 +9,27 @@ namespace BuildLink.IntegrationTests;
 
 public sealed class AuthenticationTests
 {
+    [Fact]
+    public async Task TokenRequestsHaveAnIndependentBoundedRateLimit()
+    {
+        await using var factory = CreateFactory();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        for (var i = 0; i < 60; i++)
+        {
+            using var token = await client.GetAsync("/api/v1/auth/csrf");
+            Assert.Equal(HttpStatusCode.OK, token.StatusCode);
+        }
+        using var limitedToken = await client.GetAsync("/api/v1/auth/csrf");
+        Assert.Equal(HttpStatusCode.TooManyRequests, limitedToken.StatusCode);
+        for (var i = 0; i < 10; i++)
+        {
+            using var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "example@example.invalid", password = "not-a-password" });
+            Assert.Equal(HttpStatusCode.BadRequest, login.StatusCode);
+        }
+        using var limitedLogin = await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "example@example.invalid", password = "not-a-password" });
+        Assert.Equal(HttpStatusCode.TooManyRequests, limitedLogin.StatusCode);
+    }
+
     private static WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -107,17 +128,4 @@ public sealed class AuthenticationTests
         Assert.False(string.IsNullOrEmpty(body.RootElement.GetProperty("token").GetString()));
     }
 
-    [Fact]
-    public async Task AuthenticationEndpointLimitsRepeatedRequests()
-    {
-        await using var factory = CreateFactory();
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        for (var i = 0; i < 10; i++)
-        {
-            using var response = await client.GetAsync("/api/v1/auth/csrf");
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        }
-        using var limited = await client.GetAsync("/api/v1/auth/csrf");
-        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-    }
 }

@@ -166,6 +166,14 @@ Complete production-ready identity and email delivery, secure administrative pro
 
 **Remaining:** Browser-test the added profile detail and portfolio UI, verify storage security and ownership, add public slugs, categories beyond primary, configurable specialisations and skills, deeper privacy options and full resource authorization/accessibility tests.
 
+## 2026-12-12 — Local stack, upload checks and verification privacy
+
+**Implemented:** Security-token requests have an independently bounded rate limit, preserving the stricter authentication limit. Image uploads now scan original bytes when a scanner is configured and fail closed outside Development. Administrators can redact registration numbers from rejected or revoked verification requests with confirmation, reason, version checking, audit and retention-hold enforcement. A Windows loopback-only local startup path uses a separate migrated PostgreSQL database, local email and development-only file storage; local files are unencrypted and uploads are unscanned when no scanner is configured. See [local development](LOCAL_DEVELOPMENT.md) and [pending work](MVP_PENDING.md).
+
+**Validation:** Backend build passed with zero warnings; frontend production build, lint, type checking and seven unit tests passed. Twelve focused backend tests passed against isolated PostgreSQL, including token limits, image scanning and registration redaction; a separate local storage test passed. Two mocked administrative browser tests reported passing, although their runner required interruption during server shutdown. The local website and API health endpoint returned HTTP 200. Production storage, scanner and email remain unverified; local upload flows have not yet been exercised end to end with the new file store.
+
+**Remaining:** Complete unimplemented case-wide retention holds, remaining API contracts and usability review; perform the production and browser validation in the pending list. Retention and deletion decisions remain subject to legal review and account deletion remains disabled by default.
+
 ## Phase 5 — Discovery
 
 **Status:** Started; partial professional and company search.
